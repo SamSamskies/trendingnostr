@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   formatChartValue,
   formatCompactNumber,
+  getBarChartLayout,
   isChartFenceClassName,
   isVerticalBarChart,
   parseChartSpec,
@@ -195,6 +196,43 @@ test("formatCompactNumber and formatChartValue format numbers and units", () => 
   assert.equal(formatChartValue(-50, "$"), "-$50");
   assert.equal(formatChartValue(21_000, "sats"), "21K sats");
   assert.equal(formatChartValue(3.14159), "3.14");
+});
+
+test("getBarChartLayout reports orientation and negative values together", () => {
+  assert.deepEqual(
+    getBarChartLayout({
+      type: "bar",
+      data: [
+        { label: "Mon", value: 10 },
+        { label: "Tue", value: 20 },
+      ],
+    }),
+    { vertical: true, hasNegative: false },
+  );
+  assert.deepEqual(
+    getBarChartLayout({
+      type: "bar",
+      data: [
+        { label: "A", value: -5 },
+        { label: "B", value: 10 },
+      ],
+    }),
+    { vertical: false, hasNegative: true },
+  );
+  assert.deepEqual(
+    getBarChartLayout({
+      type: "bar",
+      data: [{ label: "Longer than ten", value: 1 }],
+    }),
+    { vertical: false, hasNegative: false },
+  );
+  assert.deepEqual(
+    getBarChartLayout({
+      type: "line",
+      data: [{ label: "Mon", value: -1 }],
+    }),
+    { vertical: false, hasNegative: false },
+  );
 });
 
 test("isVerticalBarChart switches between vertical and horizontal layouts", () => {
