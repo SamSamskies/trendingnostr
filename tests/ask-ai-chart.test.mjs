@@ -78,7 +78,7 @@ test("parseChartSpec rejects malformed or unsafe specs", () => {
     null,
   );
   assert.equal(
-    parseChartSpec(JSON.stringify({ type: "bar", data: [{ label: "a", value: "10" }] })),
+    parseChartSpec(JSON.stringify({ type: "bar", data: [{ label: "a", value: "nope" }] })),
     null,
   );
   assert.equal(
@@ -118,9 +118,34 @@ test("parseChartSpec skips invalid datapoints and keeps valid ones", () => {
     type: "bar",
     data: [
       { label: "Alice", value: 1200 },
+      { label: "Bob", value: 850 },
       { label: "Carol", value: 400 },
     ],
   });
+});
+
+test("parseChartSpec tolerates trailing prose and numeric string values", () => {
+  const body = `${JSON.stringify({
+    type: "line",
+    data: [
+      { label: "Jan", value: "12.5" },
+      { label: "Feb", value: 8 },
+    ],
+  })}\n\nSee above for the trend.`;
+  assert.deepEqual(parseChartSpec(body), {
+    type: "line",
+    data: [
+      { label: "Jan", value: 12.5 },
+      { label: "Feb", value: 8 },
+    ],
+  });
+
+  assert.deepEqual(
+    parseChartSpec(
+      JSON.stringify({ type: "bar", data: [{ label: "a", value: "10" }] }),
+    ),
+    { type: "bar", data: [{ label: "a", value: 10 }] },
+  );
 });
 
 test("parseChartSpec caps data points at 24 and normalizes whitespace", () => {

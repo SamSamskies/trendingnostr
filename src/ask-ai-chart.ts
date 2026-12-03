@@ -25,17 +25,76 @@ function cleanText(value: unknown, maxLen: number): string | undefined {
   return trimmed.length > maxLen ? `${trimmed.slice(0, maxLen - 1)}…` : trimmed;
 }
 
+/** First complete `{…}` / `[…]` in `text`, ignoring trailing prose. */
+function extractLeadingJson(text: string): string | null {
+  const start = text.search(/[\[{]/);
+  if (start < 0) return null;
+
+  let depth = 0;
+  let inString = false;
+  let escape = false;
+  for (let i = start; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inString) {
+      if (escape) {
+        escape = false;
+        continue;
+      }
+      if (ch === "\\") {
+        escape = true;
+        continue;
+      }
+      if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      continue;
+    }
+    if (ch === "{" || ch === "[") {
+      depth += 1;
+      continue;
+    }
+    if (ch === "}" || ch === "]") {
+      depth -= 1;
+      if (depth === 0) return text.slice(start, i + 1);
+    }
+  }
+  return null;
+}
+
+function parseJsonLenient(raw: string): unknown | null {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    const leading = extractLeadingJson(raw);
+    if (!leading) return null;
+    try {
+      return JSON.parse(leading);
+    } catch {
+      return null;
+    }
+  }
+}
+
+function coerceFiniteNumber(value: unknown): number | null {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : null;
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    const n = Number(trimmed);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
 export function parseChartSpec(raw: string): ChartSpec | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(trimmed);
-  } catch {
-    return null;
-  }
-
+  const parsed = parseJsonLenient(trimmed);
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     return null;
   }
@@ -55,8 +114,8 @@ export function parseChartSpec(raw: string): ChartSpec | null {
     if (!item || typeof item !== "object" || Array.isArray(item)) continue;
     const entry = item as Record<string, unknown>;
     const label = cleanText(entry.label, MAX_LABEL_CHARS);
-    const value = entry.value;
-    if (!label || typeof value !== "number" || !Number.isFinite(value)) {
+    const value = coerceFiniteNumber(entry.value);
+    if (!label || value === null) {
       continue;
     }
     data.push({ label, value });
