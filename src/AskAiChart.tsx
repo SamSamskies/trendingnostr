@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import {
   formatChartValue,
   formatCompactNumber,
+  isVerticalBarChart,
   type ChartSpec,
 } from "./ask-ai-chart";
 
@@ -22,16 +23,6 @@ function seriesColor(index: number): string {
 
 function truncateLabel(label: string, maxChars: number): string {
   return label.length > maxChars ? `${label.slice(0, maxChars - 1)}…` : label;
-}
-
-function isVerticalBarChart(spec: ChartSpec): boolean {
-  if (spec.type !== "bar") return false;
-  const hasNegative = spec.data.some((d) => d.value < 0);
-  const longestLabel = spec.data.reduce(
-    (max, d) => Math.max(max, d.label.length),
-    0
-  );
-  return !hasNegative && spec.data.length <= 6 && longestLabel <= 10;
 }
 
 function BarChart({
@@ -56,7 +47,8 @@ function BarChart({
     const padRight = 10;
     const plotW = width - padLeft - padRight;
     const plotH = height - padTop - padBottom;
-    const maxVal = Math.max(...data.map((d) => d.value), 1);
+    const rawMax = Math.max(...data.map((d) => d.value));
+    const maxVal = rawMax > 0 ? rawMax : 1;
     const step = plotW / data.length;
     const barW = Math.min(36, Math.max(14, step * 0.58));
     const ticks = [0, maxVal / 2, maxVal];
@@ -65,46 +57,55 @@ function BarChart({
       <svg
         className="ask-ai-chart-svg"
         viewBox={`0 0 ${width} ${height}`}
-        role="img"
+        role="group"
         aria-label={spec.title ? `${spec.title} bar chart` : "Bar chart"}
         onMouseLeave={() => onHover(null)}
       >
-        {ticks.map((tick, i) => {
-          const y = padTop + plotH - (tick / maxVal) * plotH;
-          return (
-            <g key={i}>
-              <line
-                x1={padLeft}
-                x2={width - padRight}
-                y1={y}
-                y2={y}
-                className="ask-ai-chart-grid"
-              />
-              <text
-                x={padLeft - 6}
-                y={y + 3}
-                textAnchor="end"
-                className="ask-ai-chart-axis"
-              >
-                {formatCompactNumber(tick)}
-              </text>
-            </g>
-          );
-        })}
+        <g aria-hidden="true">
+          {ticks.map((tick, i) => {
+            const y = padTop + plotH - (tick / maxVal) * plotH;
+            return (
+              <g key={i}>
+                <line
+                  x1={padLeft}
+                  x2={width - padRight}
+                  y1={y}
+                  y2={y}
+                  className="ask-ai-chart-grid"
+                />
+                <text
+                  x={padLeft - 6}
+                  y={y + 3}
+                  textAnchor="end"
+                  className="ask-ai-chart-axis"
+                >
+                  {formatCompactNumber(tick)}
+                </text>
+              </g>
+            );
+          })}
+        </g>
         {data.map((datum, i) => {
-          const barH = Math.max(2, (datum.value / maxVal) * plotH);
+          const barH =
+            datum.value === 0 ? 0 : Math.max(2, (datum.value / maxVal) * plotH);
           const colX = padLeft + i * step;
           const x = colX + (step - barW) / 2;
           const y = padTop + plotH - barH;
           const dimmed = activeIndex !== null && activeIndex !== i;
+          const accessibleText = `${datum.label}: ${formatChartValue(datum.value, unit)}`;
           return (
             <g
               key={`${datum.label}-${i}`}
               className="ask-ai-chart-item"
               opacity={dimmed ? 0.45 : 1}
+              tabIndex={0}
+              role="graphics-symbol"
+              aria-label={accessibleText}
               onMouseEnter={() => onHover(i)}
+              onFocus={() => onHover(i)}
+              onBlur={() => onHover(null)}
             >
-              <title>{`${datum.label}: ${formatChartValue(datum.value, unit)}`}</title>
+              <title>{accessibleText}</title>
               <rect
                 x={colX}
                 y={padTop}
@@ -112,19 +113,22 @@ function BarChart({
                 height={plotH + padBottom}
                 fill="transparent"
               />
-              <rect
-                x={x}
-                y={y}
-                width={barW}
-                height={barH}
-                rx={3}
-                fill={seriesColor(0)}
-              />
+              {barH > 0 ? (
+                <rect
+                  x={x}
+                  y={y}
+                  width={barW}
+                  height={barH}
+                  rx={3}
+                  fill={seriesColor(0)}
+                />
+              ) : null}
               <text
                 x={x + barW / 2}
                 y={height - 10}
                 textAnchor="middle"
                 className="ask-ai-chart-axis"
+                aria-hidden="true"
               >
                 {truncateLabel(datum.label, 10)}
               </text>
@@ -145,8 +149,6 @@ function BarChart({
   return (
     <div
       className="ask-ai-hbar-list"
-      role="img"
-      aria-label={spec.title ? `${spec.title} bar chart` : "Bar chart"}
       onMouseLeave={() => onHover(null)}
     >
       {data.map((datum, i) => {
@@ -154,16 +156,19 @@ function BarChart({
           datum.value >= 0
             ? zeroPct
             : ((datum.value - minVal) / span) * 100;
-        const widthPct = Math.max(
-          1.5,
-          (Math.abs(datum.value) / span) * 100
-        );
+        const widthPct =
+          datum.value === 0
+            ? 0
+            : Math.max(1.5, (Math.abs(datum.value) / span) * 100);
         const dimmed = activeIndex !== null && activeIndex !== i;
         return (
           <div
             key={`${datum.label}-${i}`}
             className={`ask-ai-hbar-row${dimmed ? " dimmed" : ""}`}
+            tabIndex={0}
             onMouseEnter={() => onHover(i)}
+            onFocus={() => onHover(i)}
+            onBlur={() => onHover(null)}
           >
             <div className="ask-ai-hbar-head">
               <span className="ask-ai-hbar-label" title={datum.label}>
@@ -173,22 +178,24 @@ function BarChart({
                 {formatChartValue(datum.value, unit)}
               </span>
             </div>
-            <div className="ask-ai-hbar-track">
+            <div className="ask-ai-hbar-track" aria-hidden="true">
               {hasNegative ? (
                 <span
                   className="ask-ai-hbar-zero"
                   style={{ left: `${zeroPct}%` }}
                 />
               ) : null}
-              <span
-                className="ask-ai-hbar-fill"
-                style={{
-                  left: `${startPct}%`,
-                  width: `${widthPct}%`,
-                  backgroundColor:
-                    datum.value < 0 ? "var(--danger)" : seriesColor(0),
-                }}
-              />
+              {widthPct > 0 ? (
+                <span
+                  className="ask-ai-hbar-fill"
+                  style={{
+                    left: `${startPct}%`,
+                    width: `${widthPct}%`,
+                    backgroundColor:
+                      datum.value < 0 ? "var(--danger)" : seriesColor(0),
+                  }}
+                />
+              ) : null}
             </div>
           </div>
         );
@@ -254,7 +261,7 @@ function LineChart({
     <svg
       className="ask-ai-chart-svg"
       viewBox={`0 0 ${width} ${height}`}
-      role="img"
+      role="group"
       aria-label={spec.title ? `${spec.title} line chart` : "Line chart"}
       onMouseLeave={() => onHover(null)}
     >
@@ -264,68 +271,70 @@ function LineChart({
           <stop offset="100%" stopColor={seriesColor(0)} stopOpacity="0.01" />
         </linearGradient>
       </defs>
-      {yTicks.map((tick, i) => {
-        const y = padTop + plotH - ((tick - minVal) / span) * plotH;
-        return (
-          <g key={i}>
-            <line
-              x1={padLeft}
-              x2={width - padRight}
-              y1={y}
-              y2={y}
-              className="ask-ai-chart-grid"
-            />
+      <g aria-hidden="true">
+        {yTicks.map((tick, i) => {
+          const y = padTop + plotH - ((tick - minVal) / span) * plotH;
+          return (
+            <g key={i}>
+              <line
+                x1={padLeft}
+                x2={width - padRight}
+                y1={y}
+                y2={y}
+                className="ask-ai-chart-grid"
+              />
+              <text
+                x={padLeft - 6}
+                y={y + 3}
+                textAnchor="end"
+                className="ask-ai-chart-axis"
+              >
+                {formatCompactNumber(tick)}
+              </text>
+            </g>
+          );
+        })}
+        {areaPath ? <path d={areaPath} fill={`url(#${gradId})`} /> : null}
+        {activePoint ? (
+          <line
+            x1={activePoint.x}
+            x2={activePoint.x}
+            y1={padTop}
+            y2={padTop + plotH}
+            className="ask-ai-chart-crosshair"
+          />
+        ) : null}
+        {points.length > 1 ? (
+          <polyline
+            fill="none"
+            stroke={seriesColor(0)}
+            strokeWidth={2}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            points={polyline}
+          />
+        ) : null}
+        {xLabelIndices.map((idx) => {
+          const p = points[idx];
+          const anchor =
+            idx === 0
+              ? "start"
+              : idx === data.length - 1
+                ? "end"
+                : "middle";
+          return (
             <text
-              x={padLeft - 6}
-              y={y + 3}
-              textAnchor="end"
+              key={idx}
+              x={p.x}
+              y={height - 10}
+              textAnchor={anchor}
               className="ask-ai-chart-axis"
             >
-              {formatCompactNumber(tick)}
+              {truncateLabel(p.datum.label, 12)}
             </text>
-          </g>
-        );
-      })}
-      {areaPath ? <path d={areaPath} fill={`url(#${gradId})`} /> : null}
-      {activePoint ? (
-        <line
-          x1={activePoint.x}
-          x2={activePoint.x}
-          y1={padTop}
-          y2={padTop + plotH}
-          className="ask-ai-chart-crosshair"
-        />
-      ) : null}
-      {points.length > 1 ? (
-        <polyline
-          fill="none"
-          stroke={seriesColor(0)}
-          strokeWidth={2}
-          strokeLinejoin="round"
-          strokeLinecap="round"
-          points={polyline}
-        />
-      ) : null}
-      {xLabelIndices.map((idx) => {
-        const p = points[idx];
-        const anchor =
-          idx === 0
-            ? "start"
-            : idx === data.length - 1
-              ? "end"
-              : "middle";
-        return (
-          <text
-            key={idx}
-            x={p.x}
-            y={height - 10}
-            textAnchor={anchor}
-            className="ask-ai-chart-axis"
-          >
-            {truncateLabel(p.datum.label, 12)}
-          </text>
-        );
-      })}
+          );
+        })}
+      </g>
       {points.map((p, i) => {
         const active = activeIndex === i;
         const leftBound =
@@ -334,13 +343,19 @@ function LineChart({
           i === points.length - 1
             ? width - padRight
             : (p.x + points[i + 1].x) / 2;
+        const accessibleText = `${p.datum.label}: ${formatChartValue(p.datum.value, unit)}`;
         return (
           <g
             key={`${p.datum.label}-${i}`}
             className="ask-ai-chart-item"
+            tabIndex={0}
+            role="graphics-symbol"
+            aria-label={accessibleText}
             onMouseEnter={() => onHover(i)}
+            onFocus={() => onHover(i)}
+            onBlur={() => onHover(null)}
           >
-            <title>{`${p.datum.label}: ${formatChartValue(p.datum.value, unit)}`}</title>
+            <title>{accessibleText}</title>
             <rect
               x={leftBound}
               y={padTop}
@@ -436,8 +451,7 @@ function PieChart({
       <svg
         className="ask-ai-pie-svg"
         viewBox={`0 0 ${size} ${size}`}
-        role="img"
-        aria-label={spec.title ? `${spec.title} pie chart` : "Pie chart"}
+        aria-hidden="true"
       >
         {slices.map((slice) => {
           if (slice.datum.value <= 0) return null;
@@ -493,7 +507,10 @@ function PieChart({
             <li
               key={`${slice.datum.label}-${slice.index}`}
               className={`ask-ai-pie-legend-item${dimmed ? " dimmed" : ""}`}
+              tabIndex={0}
               onMouseEnter={() => onHover(slice.index)}
+              onFocus={() => onHover(slice.index)}
+              onBlur={() => onHover(null)}
             >
               <span
                 className="ask-ai-pie-swatch"
@@ -533,7 +550,7 @@ export function AskAiChart({ spec }: { spec: ChartSpec }) {
             </span>
           ) : null}
           {showReadoutRow ? (
-            <span className="ask-ai-chart-readout" aria-live="polite">
+            <span className="ask-ai-chart-readout">
               {activeDatum ? (
                 <>
                   {truncateLabel(activeDatum.label, 24)}:{" "}
@@ -583,6 +600,14 @@ export function AskAiChartPending() {
         <span />
       </span>
       <span>Rendering chart…</span>
+    </div>
+  );
+}
+
+export function AskAiChartUnavailable() {
+  return (
+    <div className="ask-ai-chart ask-ai-chart-unavailable" role="status">
+      Chart unavailable
     </div>
   );
 }

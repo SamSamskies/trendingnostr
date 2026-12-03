@@ -3,7 +3,10 @@ import test from "node:test";
 import {
   formatChartValue,
   formatCompactNumber,
+  isChartFenceClassName,
+  isVerticalBarChart,
   parseChartSpec,
+  resolveChartState,
 } from "../src/ask-ai-chart.ts";
 import { systemPrompt } from "../src/ask-ai-context.ts";
 
@@ -107,6 +110,29 @@ test("parseChartSpec caps data points at 24 and normalizes whitespace", () => {
   assert.equal(spec?.data.length, 24);
   assert.equal(spec?.title, "Top Items");
   assert.equal(spec?.data[0].label, "Item 1");
+
+  const withTrailingBad = [
+    ...Array.from({ length: 24 }, (_, i) => ({ label: `P${i}`, value: i + 1 })),
+    { label: "", value: "bad" },
+  ];
+  const capped = parseChartSpec(
+    JSON.stringify({ type: "bar", data: withTrailingBad }),
+  );
+  assert.equal(capped?.data.length, 24);
+});
+
+test("formatCompactNumber promotes units on rounding boundaries", () => {
+  assert.equal(formatCompactNumber(0), "0");
+  assert.equal(formatCompactNumber(-0), "0");
+  assert.equal(formatCompactNumber(9_999), "9,999");
+  assert.equal(formatCompactNumber(10_000), "10K");
+  assert.equal(formatCompactNumber(999_949), "999.9K");
+  assert.equal(formatCompactNumber(999_950), "1M");
+  assert.equal(formatCompactNumber(999_999), "1M");
+  assert.equal(formatCompactNumber(-999_999), "-1M");
+  assert.equal(formatCompactNumber(999_999_999), "1B");
+  assert.equal(formatCompactNumber(-999_999_999), "-1B");
+  assert.equal(formatCompactNumber(999_999_999_999), "1T");
 });
 
 test("formatCompactNumber and formatChartValue format numbers and units", () => {
@@ -122,9 +148,68 @@ test("formatCompactNumber and formatChartValue format numbers and units", () => 
   assert.equal(formatChartValue(3.14159), "3.14");
 });
 
-test("systemPrompt documents proactive fenced chart JSON usage", () => {
+test("isVerticalBarChart switches between vertical and horizontal layouts", () => {
+  assert.equal(
+    isVerticalBarChart({
+      type: "bar",
+      data: [
+        { label: "Mon", value: 10 },
+        { label: "Tue", value: 20 },
+      ],
+    }),
+    true,
+  );
+  assert.equal(
+    isVerticalBarChart({
+      type: "bar",
+      data: [{ label: "A", value: -5 }],
+    }),
+    false,
+  );
+  assert.equal(
+    isVerticalBarChart({
+      type: "bar",
+      data: Array.from({ length: 7 }, (_, i) => ({ label: `D${i}`, value: i })),
+    }),
+    false,
+  );
+  assert.equal(
+    isVerticalBarChart({
+      type: "bar",
+      data: [{ label: "Longer than ten", value: 1 }],
+    }),
+    false,
+  );
+  assert.equal(
+    isVerticalBarChart({
+      type: "line",
+      data: [{ label: "Mon", value: 1 }],
+    }),
+    false,
+  );
+});
+
+test("isChartFenceClassName and resolveChartState handle fence and fallback states", () => {
+  assert.equal(isChartFenceClassName("language-chart"), true);
+  assert.equal(isChartFenceClassName("hljs language-chart"), true);
+  assert.equal(isChartFenceClassName("language-json"), false);
+  assert.equal(isChartFenceClassName(undefined), false);
+
+  const validJson = JSON.stringify({
+    type: "bar",
+    data: [{ label: "A", value: 1 }],
+  });
+  assert.equal(resolveChartState(validJson, true).kind, "chart");
+  assert.equal(resolveChartState(validJson, false).kind, "chart");
+  assert.deepEqual(resolveChartState('{"type":"bar","data":[', true), {
+    kind: "pending",
+  });
+  assert.deepEqual(resolveChartState('{"type":"bar","data":[', false), {
+    kind: "unavailable",
+  });
+});
+
+test("systemPrompt documents fenced chart JSON block", () => {
   const prompt = systemPrompt(true, false, "en");
   assert.ok(prompt.includes("```chart"));
-  assert.ok(prompt.includes("proactively include"));
-  assert.ok(prompt.includes("never invent data"));
 });

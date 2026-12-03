@@ -1,8 +1,15 @@
 import { isValidElement, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { parseChartSpec } from "./ask-ai-chart";
-import { AskAiChart, AskAiChartPending } from "./AskAiChart";
+import {
+  isChartFenceClassName,
+  resolveChartState,
+} from "./ask-ai-chart";
+import {
+  AskAiChart,
+  AskAiChartPending,
+  AskAiChartUnavailable,
+} from "./AskAiChart";
 import { isSafeHttpUrl } from "./identity";
 
 function hrefIfSafe(href: string | undefined): string | undefined {
@@ -14,8 +21,7 @@ function extractChartCode(children: ReactNode): string | null {
   if (!isValidElement<{ className?: string; children?: ReactNode }>(children)) {
     return null;
   }
-  const className = children.props.className ?? "";
-  if (!/\blanguage-chart\b/.test(className)) return null;
+  if (!isChartFenceClassName(children.props.className)) return null;
   const raw = children.props.children;
   if (typeof raw === "string") return raw;
   if (Array.isArray(raw)) {
@@ -49,9 +55,10 @@ export function AskAiMarkdown({
           pre({ children }) {
             const chartSource = extractChartCode(children);
             if (chartSource !== null) {
-              const spec = parseChartSpec(chartSource);
-              if (spec) return <AskAiChart spec={spec} />;
-              if (pending) return <AskAiChartPending />;
+              const state = resolveChartState(chartSource, pending);
+              if (state.kind === "chart") return <AskAiChart spec={state.spec} />;
+              if (state.kind === "pending") return <AskAiChartPending />;
+              return <AskAiChartUnavailable />;
             }
             return <pre>{children}</pre>;
           },

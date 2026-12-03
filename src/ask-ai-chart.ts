@@ -86,28 +86,74 @@ export function parseChartSpec(raw: string): ChartSpec | null {
 
 const PREFIX_UNITS = new Set(["$", "€", "£", "¥", "₿"]);
 const TIGHT_SUFFIX_UNITS = new Set(["%", "°", "°C", "°F"]);
+const COMPACT_TIERS = [
+  { divisor: 1_000, suffix: "K" },
+  { divisor: 1_000_000, suffix: "M" },
+  { divisor: 1_000_000_000, suffix: "B" },
+  { divisor: 1_000_000_000_000, suffix: "T" },
+] as const;
+
+export function isVerticalBarChart(spec: ChartSpec): boolean {
+  if (spec.type !== "bar") return false;
+  const hasNegative = spec.data.some((d) => d.value < 0);
+  const longestLabel = spec.data.reduce(
+    (max, d) => Math.max(max, d.label.length),
+    0,
+  );
+  return !hasNegative && spec.data.length <= 6 && longestLabel <= 10;
+}
 
 export function formatCompactNumber(value: number): string {
+  if (value === 0) return "0";
+  const sign = value < 0 ? "-" : "";
   const abs = Math.abs(value);
-  if (abs >= 1_000_000_000) {
-    return `${trimTrailingZero((value / 1_000_000_000).toFixed(1))}B`;
-  }
-  if (abs >= 1_000_000) {
-    return `${trimTrailingZero((value / 1_000_000).toFixed(1))}M`;
-  }
+
   if (abs >= 10_000) {
-    return `${trimTrailingZero((value / 1_000).toFixed(1))}K`;
+    let tierIndex = 0;
+    for (let i = COMPACT_TIERS.length - 1; i >= 0; i -= 1) {
+      if (abs >= COMPACT_TIERS[i].divisor) {
+        tierIndex = i;
+        break;
+      }
+    }
+    let scaled = Math.round((abs / COMPACT_TIERS[tierIndex].divisor) * 10) / 10;
+    if (scaled >= 1000 && tierIndex < COMPACT_TIERS.length - 1) {
+      tierIndex += 1;
+      scaled = Math.round((abs / COMPACT_TIERS[tierIndex].divisor) * 10) / 10;
+    }
+    return `${sign}${trimTrailingZero(scaled.toFixed(1))}${COMPACT_TIERS[tierIndex].suffix}`;
   }
+
   if (Number.isInteger(value)) {
     return value.toLocaleString("en-US");
   }
-  return Number(value.toFixed(2)).toLocaleString("en-US", {
+  const rounded = Number(value.toFixed(2));
+  if (rounded === 0) return "0";
+  return rounded.toLocaleString("en-US", {
     maximumFractionDigits: 2,
   });
 }
 
 function trimTrailingZero(text: string): string {
   return text.endsWith(".0") ? text.slice(0, -2) : text;
+}
+
+export type ChartRenderState =
+  | { kind: "chart"; spec: ChartSpec }
+  | { kind: "pending" }
+  | { kind: "unavailable" };
+
+export function isChartFenceClassName(className: string | undefined): boolean {
+  return Boolean(className && /\blanguage-chart\b/.test(className));
+}
+
+export function resolveChartState(
+  raw: string,
+  pending: boolean,
+): ChartRenderState {
+  const spec = parseChartSpec(raw);
+  if (spec) return { kind: "chart", spec };
+  return pending ? { kind: "pending" } : { kind: "unavailable" };
 }
 
 export function formatChartValue(value: number, unit?: string): string {
