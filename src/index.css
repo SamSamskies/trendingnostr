@@ -2153,7 +2153,7 @@ a.open-in-link:focus-visible,
 }
 
 .ask-ai-dialog {
-  width: min(26.5rem, 100vw);
+  width: min(30rem, 100vw);
   height: 100%;
   max-width: none;
   max-height: 100%;
@@ -2293,7 +2293,9 @@ a.open-in-link:focus-visible,
 
 .ask-ai-options {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.25rem;
+  padding: 0.85rem 1rem;
   border-bottom: 1px solid var(--line);
 }
 
@@ -2301,18 +2303,13 @@ a.open-in-link:focus-visible,
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  padding: 0.65rem 1rem;
   font-size: 0.8rem;
   color: var(--muted);
   cursor: pointer;
 }
 
-.ask-ai-option + .ask-ai-option {
-  padding-top: 0.2rem;
-  padding-bottom: 0.75rem;
-}
-
 .ask-ai-option input {
+  flex-shrink: 0;
   width: 1rem;
   height: 1rem;
   margin: 0;
