@@ -144,7 +144,7 @@ export type ChartRenderState =
   | { kind: "unavailable" };
 
 export function isChartFenceClassName(className: string | undefined): boolean {
-  return Boolean(className && /\blanguage-chart\b/.test(className));
+  return Boolean(className && /\blanguage-chart\b/i.test(className));
 }
 
 export function resolveChartState(

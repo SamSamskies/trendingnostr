@@ -215,6 +215,7 @@ test("isVerticalBarChart switches between vertical and horizontal layouts", () =
 
 test("isChartFenceClassName and resolveChartState handle fence and fallback states", () => {
   assert.equal(isChartFenceClassName("language-chart"), true);
+  assert.equal(isChartFenceClassName("language-Chart"), true);
   assert.equal(isChartFenceClassName("hljs language-chart"), true);
   assert.equal(isChartFenceClassName("language-json"), false);
   assert.equal(isChartFenceClassName(undefined), false);
