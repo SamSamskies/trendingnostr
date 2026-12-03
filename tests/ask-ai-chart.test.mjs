@@ -99,6 +99,30 @@ test("parseChartSpec rejects malformed or unsafe specs", () => {
   );
 });
 
+test("parseChartSpec skips invalid datapoints and keeps valid ones", () => {
+  const spec = parseChartSpec(
+    JSON.stringify({
+      type: "bar",
+      data: [
+        { label: "Alice", value: 1200 },
+        null,
+        { label: "", value: 5 },
+        { label: "Bob", value: "850" },
+        { label: "Carol", value: 400 },
+        "junk",
+        { label: "Dan", value: Number.NaN },
+      ],
+    }),
+  );
+  assert.deepEqual(spec, {
+    type: "bar",
+    data: [
+      { label: "Alice", value: 1200 },
+      { label: "Carol", value: 400 },
+    ],
+  });
+});
+
 test("parseChartSpec caps data points at 24 and normalizes whitespace", () => {
   const many = Array.from({ length: 30 }, (_, i) => ({
     label: `  Item   ${i + 1} `,

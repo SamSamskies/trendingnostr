@@ -52,12 +52,12 @@ export function parseChartSpec(raw: string): ChartSpec | null {
 
   const data: ChartDatum[] = [];
   for (const item of record.data.slice(0, MAX_POINTS)) {
-    if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
     const entry = item as Record<string, unknown>;
     const label = cleanText(entry.label, MAX_LABEL_CHARS);
     const value = entry.value;
     if (!label || typeof value !== "number" || !Number.isFinite(value)) {
-      return null;
+      continue;
     }
     data.push({ label, value });
   }
