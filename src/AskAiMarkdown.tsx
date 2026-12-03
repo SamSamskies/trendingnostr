@@ -40,7 +40,7 @@ export function AskAiMarkdown({
   return (
     <div className="ask-ai-md">
       <Markdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[[remarkGfm, { singleTilde: false }]]}
         urlTransform={(value) => (isSafeHttpUrl(value) ? value : "")}
         components={{
           a({ href, children }) {
