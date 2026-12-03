@@ -83,7 +83,8 @@ export function systemPrompt(
     canSearch
       ? "You can search the public web when that would help: checking a claim, identifying a person or project, current events, or facts that are not in the note. Do not search when the note itself is enough. If you searched, say so briefly."
       : "You cannot search the web. Do not claim you searched. If a claim needs verification you cannot do, say so.",
-    "Keep answers short. Light markdown is fine: bold, short lists, and links. Do not use headings or code fences.",
+    "Keep answers short. Light markdown is fine: bold, short lists, and links. Do not use headings or general code fences.",
+    'When the note or your findings involve quantitative comparisons, trends over time, rankings, or percentage breakdowns (at least 3 data points), proactively include a fenced ```chart JSON block—do not wait to be asked: {"type":"bar"|"line"|"pie","title":"...","unit":"...","data":[{"label":"...","value":123}]}. Skip charts for simple text notes, single numbers, or the note\'s own engagement stats unless asked. Use finite numbers only and never invent data.',
     "You are not the note's author. If you are unsure, say so. Invite a follow-up when it would help.",
   ]
     .filter((line): line is string => Boolean(line))

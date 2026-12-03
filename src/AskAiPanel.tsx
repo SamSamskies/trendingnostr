@@ -866,7 +866,9 @@ export function AskAiPanel({
                 ) : null}
                 {message.content ? (
                   <div className="ask-ai-msg-body">
-                    <AskAiMarkdown>{message.content}</AskAiMarkdown>
+                    <AskAiMarkdown pending={Boolean(message.pending)}>
+                      {message.content}
+                    </AskAiMarkdown>
                   </div>
                 ) : null}
               </div>
