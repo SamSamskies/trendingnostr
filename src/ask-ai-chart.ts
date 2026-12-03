@@ -173,10 +173,6 @@ export function getBarChartLayout(spec: ChartSpec): BarChartLayout {
   };
 }
 
-export function isVerticalBarChart(spec: ChartSpec): boolean {
-  return getBarChartLayout(spec).vertical;
-}
-
 export function formatCompactNumber(value: number): string {
   if (value === 0) return "0";
   const sign = value < 0 ? "-" : "";

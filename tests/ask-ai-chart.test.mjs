@@ -5,7 +5,6 @@ import {
   formatCompactNumber,
   getBarChartLayout,
   isChartFenceClassName,
-  isVerticalBarChart,
   parseChartSpec,
   resolveChartState,
 } from "../src/ask-ai-chart.ts";
@@ -203,7 +202,7 @@ test("getBarChartLayout reports orientation and negative values together", () =>
     getBarChartLayout({
       type: "bar",
       data: [
-        { label: "Mon", value: 10 },
+        { label: "Mon", value: 0 },
         { label: "Tue", value: 20 },
       ],
     }),
@@ -222,7 +221,28 @@ test("getBarChartLayout reports orientation and negative values together", () =>
   assert.deepEqual(
     getBarChartLayout({
       type: "bar",
-      data: [{ label: "Longer than ten", value: 1 }],
+      data: Array.from({ length: 6 }, (_, i) => ({ label: `D${i}`, value: i })),
+    }),
+    { vertical: true, hasNegative: false },
+  );
+  assert.deepEqual(
+    getBarChartLayout({
+      type: "bar",
+      data: Array.from({ length: 7 }, (_, i) => ({ label: `D${i}`, value: i })),
+    }),
+    { vertical: false, hasNegative: false },
+  );
+  assert.deepEqual(
+    getBarChartLayout({
+      type: "bar",
+      data: [{ label: "1234567890", value: 1 }],
+    }),
+    { vertical: true, hasNegative: false },
+  );
+  assert.deepEqual(
+    getBarChartLayout({
+      type: "bar",
+      data: [{ label: "12345678901", value: 1 }],
     }),
     { vertical: false, hasNegative: false },
   );
@@ -232,47 +252,6 @@ test("getBarChartLayout reports orientation and negative values together", () =>
       data: [{ label: "Mon", value: -1 }],
     }),
     { vertical: false, hasNegative: false },
-  );
-});
-
-test("isVerticalBarChart switches between vertical and horizontal layouts", () => {
-  assert.equal(
-    isVerticalBarChart({
-      type: "bar",
-      data: [
-        { label: "Mon", value: 10 },
-        { label: "Tue", value: 20 },
-      ],
-    }),
-    true,
-  );
-  assert.equal(
-    isVerticalBarChart({
-      type: "bar",
-      data: [{ label: "A", value: -5 }],
-    }),
-    false,
-  );
-  assert.equal(
-    isVerticalBarChart({
-      type: "bar",
-      data: Array.from({ length: 7 }, (_, i) => ({ label: `D${i}`, value: i })),
-    }),
-    false,
-  );
-  assert.equal(
-    isVerticalBarChart({
-      type: "bar",
-      data: [{ label: "Longer than ten", value: 1 }],
-    }),
-    false,
-  );
-  assert.equal(
-    isVerticalBarChart({
-      type: "line",
-      data: [{ label: "Mon", value: 1 }],
-    }),
-    false,
   );
 });
 
