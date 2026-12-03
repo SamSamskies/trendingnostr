@@ -152,14 +152,25 @@ const COMPACT_TIERS = [
   { divisor: 1_000_000_000_000, suffix: "T" },
 ] as const;
 
-export function isVerticalBarChart(spec: ChartSpec): boolean {
-  if (spec.type !== "bar") return false;
-  const hasNegative = spec.data.some((d) => d.value < 0);
-  const longestLabel = spec.data.reduce(
-    (max, d) => Math.max(max, d.label.length),
-    0,
-  );
-  return !hasNegative && spec.data.length <= 6 && longestLabel <= 10;
+export type BarChartLayout = {
+  vertical: boolean;
+  hasNegative: boolean;
+};
+
+export function getBarChartLayout(spec: ChartSpec): BarChartLayout {
+  if (spec.type !== "bar") {
+    return { vertical: false, hasNegative: false };
+  }
+  let hasNegative = false;
+  let longestLabel = 0;
+  for (const d of spec.data) {
+    if (d.value < 0) hasNegative = true;
+    if (d.label.length > longestLabel) longestLabel = d.label.length;
+  }
+  return {
+    vertical: !hasNegative && spec.data.length <= 6 && longestLabel <= 10,
+    hasNegative,
+  };
 }
 
 export function formatCompactNumber(value: number): string {

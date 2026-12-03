@@ -3,8 +3,8 @@ import test from "node:test";
 import {
   formatChartValue,
   formatCompactNumber,
+  getBarChartLayout,
   isChartFenceClassName,
-  isVerticalBarChart,
   parseChartSpec,
   resolveChartState,
 } from "../src/ask-ai-chart.ts";
@@ -197,44 +197,61 @@ test("formatCompactNumber and formatChartValue format numbers and units", () => 
   assert.equal(formatChartValue(3.14159), "3.14");
 });
 
-test("isVerticalBarChart switches between vertical and horizontal layouts", () => {
-  assert.equal(
-    isVerticalBarChart({
+test("getBarChartLayout reports orientation and negative values together", () => {
+  assert.deepEqual(
+    getBarChartLayout({
       type: "bar",
       data: [
-        { label: "Mon", value: 10 },
+        { label: "Mon", value: 0 },
         { label: "Tue", value: 20 },
       ],
     }),
-    true,
+    { vertical: true, hasNegative: false },
   );
-  assert.equal(
-    isVerticalBarChart({
+  assert.deepEqual(
+    getBarChartLayout({
       type: "bar",
-      data: [{ label: "A", value: -5 }],
+      data: [
+        { label: "A", value: -5 },
+        { label: "B", value: 10 },
+      ],
     }),
-    false,
+    { vertical: false, hasNegative: true },
   );
-  assert.equal(
-    isVerticalBarChart({
+  assert.deepEqual(
+    getBarChartLayout({
+      type: "bar",
+      data: Array.from({ length: 6 }, (_, i) => ({ label: `D${i}`, value: i })),
+    }),
+    { vertical: true, hasNegative: false },
+  );
+  assert.deepEqual(
+    getBarChartLayout({
       type: "bar",
       data: Array.from({ length: 7 }, (_, i) => ({ label: `D${i}`, value: i })),
     }),
-    false,
+    { vertical: false, hasNegative: false },
   );
-  assert.equal(
-    isVerticalBarChart({
+  assert.deepEqual(
+    getBarChartLayout({
       type: "bar",
-      data: [{ label: "Longer than ten", value: 1 }],
+      data: [{ label: "1234567890", value: 1 }],
     }),
-    false,
+    { vertical: true, hasNegative: false },
   );
-  assert.equal(
-    isVerticalBarChart({
-      type: "line",
-      data: [{ label: "Mon", value: 1 }],
+  assert.deepEqual(
+    getBarChartLayout({
+      type: "bar",
+      data: [{ label: "12345678901", value: 1 }],
     }),
-    false,
+    { vertical: false, hasNegative: false },
+  );
+  assert.deepEqual(
+    getBarChartLayout({
+      type: "line",
+      data: [{ label: "Mon", value: -1 }],
+    }),
+    { vertical: false, hasNegative: false },
   );
 });
 
