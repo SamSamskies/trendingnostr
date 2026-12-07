@@ -22,11 +22,14 @@ import {
   type InferenceMessage,
 } from "./inference";
 import {
+  completeAssistantTurn,
   formatPromptDateTime,
   patchNoteContextHistory,
   preferredResponseLanguage,
+  settlePendingAssistantTurn,
   systemPrompt,
   systemPromptChanged,
+  type VisibleMessage,
 } from "./ask-ai-context";
 import {
   setIncludeImagesEnabled,
@@ -59,17 +62,6 @@ function linkifyInferenceBridge(text: string) {
     )
   );
 }
-
-type VisibleMessage =
-  | { id: string; role: "user"; content: string }
-  | {
-      id: string;
-      role: "assistant";
-      content: string;
-      pending?: boolean;
-      status?: ChatStatus;
-    }
-  | { id: string; role: "error"; content: string };
 
 type Thread = {
   responseLanguage: string;
@@ -128,53 +120,11 @@ function abortTurn(noteId: string): void {
   controller.abort();
 }
 
-function findPendingAssistant(
-  visible: VisibleMessage[]
-): { message: Extract<VisibleMessage, { role: "assistant" }>; index: number } | undefined {
-  for (let i = visible.length - 1; i >= 0; i--) {
-    const message = visible[i];
-    if (message.role === "assistant" && message.pending) {
-      return { message, index: i };
-    }
-  }
-  return undefined;
-}
-
 function settlePendingThread(noteId: string): string | undefined {
   const live = getThread(noteId);
-  const pending = findPendingAssistant(live.visible);
-  if (!pending) return undefined;
-
-  const { message, index } = pending;
-  const prev = live.visible[index - 1];
-  const userVisibleId = prev?.role === "user" ? prev.id : undefined;
-  const userText = prev?.role === "user" ? prev.content : undefined;
-
-  if (!message.content) {
-    live.visible = live.visible.filter(
-      (item) => item.id !== message.id && item.id !== userVisibleId
-    );
-    if (userText && live.history.at(-1)?.role === "user") {
-      live.history.pop();
-    }
-    if (!live.visible.some((item) => item.role === "assistant")) {
-      live.introStarted = false;
-      live.history = [];
-    }
-    threads.set(noteId, live);
-    return userText;
-  }
-
-  live.visible = live.visible.map((item) =>
-    item.id === message.id && item.role === "assistant"
-      ? { ...item, pending: false }
-      : item
-  );
-  if (live.history.at(-1)?.role !== "assistant") {
-    live.history.push({ role: "assistant", content: message.content });
-  }
+  const restored = settlePendingAssistantTurn(live);
   threads.set(noteId, live);
-  return undefined;
+  return restored;
 }
 
 function formatEngagement(stats?: NoteEngagement): string {
@@ -541,12 +491,7 @@ export function AskAiPanel({
           setDraft(userText);
         }
       } else {
-        live.history.push({ role: "assistant", content });
-        live.visible = live.visible.map((message) =>
-          message.id === assistantId && message.role === "assistant"
-            ? { ...message, content, pending: false }
-            : message
-        );
+        completeAssistantTurn(live, assistantId, content);
       }
       persist(noteId, live);
     } catch (error) {

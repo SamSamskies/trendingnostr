@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  completeAssistantTurn,
   formatPromptDateTime,
   patchNoteContextHistory,
   preferredResponseLanguage,
+  settlePendingAssistantTurn,
+  stripTrailingSources,
   systemPrompt,
   systemPromptChanged,
 } from "../src/ask-ai-context.ts";
@@ -174,4 +177,121 @@ test("engagement and author edits patch context without looking like a mode chan
   const beforeSearchOff = history[0].content;
   assert.equal(patchNoteContextHistory(history, withImage, false, "es-ES", now), true);
   assert.equal(systemPromptChanged(beforeSearchOff, history[0].content), true);
+});
+
+test("stripTrailingSources strips trailing Sources URL lists while preserving body links", () => {
+  const redirect1 =
+    "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQ" + "a".repeat(200);
+  const redirect2 =
+    "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQ" + "b".repeat(200);
+  const body =
+    "This refers to [Nostr NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md) and https://nostr.com.";
+  const withSources = `${body}\n\nSources:\n- [NIP-01](${redirect1})\n- [Nostr](${redirect2})`;
+  assert.equal(stripTrailingSources(withSources), body);
+
+  const variants = [
+    `${body}\n\n**Sources:**\n- [Example](https://example.com/a)\n`,
+    `${body}\n\n**Sources**:\n* https://example.com/a\n* https://example.com/b  `,
+    `${body}\n\n### Sources\n1. [One](https://example.com/1)\n2. [Two](https://example.com/2)`,
+    `${body}\n\n## Sources:\n\n- https://example.com/1\n\n- https://example.com/2\n\n`,
+  ];
+  for (const variant of variants) {
+    assert.equal(stripTrailingSources(variant), body);
+  }
+
+  const crlfBody = "Line one.\r\nLine two with [link](https://example.com).";
+  const crlfReply = `${crlfBody}\r\n\r\nSources:\r\n- [Ref](https://example.com/ref)\r\n`;
+  assert.equal(stripTrailingSources(crlfReply), crlfBody);
+
+  const stacked = `${body}\n\nSources:\n- https://example.com/1\n\nSources:\n- https://example.com/2`;
+  assert.equal(stripTrailingSources(stacked), body);
+
+  const withChart = `${body}\n\n\`\`\`chart\n{"type":"bar","data":[{"label":"A","value":1},{"label":"B","value":2}]}\n\`\`\``;
+  assert.equal(
+    stripTrailingSources(`${withChart}\n\nSources:\n- [Ref](https://example.com/ref)`),
+    withChart,
+  );
+});
+
+test("stripTrailingSources preserves non-trailing, non-URL, and Sources-only replies", () => {
+  const plain = "Just a normal answer with [a link](https://example.com).";
+  assert.equal(stripTrailingSources(plain), plain);
+
+  const nonTrailing = "Sources:\n- https://example.com/a\n\nBased on that, yes.";
+  assert.equal(stripTrailingSources(nonTrailing), nonTrailing);
+
+  const nonUrlList = "Answer.\n\nSources:\n- Alice's earlier note\n- Relays";
+  assert.equal(stripTrailingSources(nonUrlList), nonUrlList);
+
+  const mixedList = "Answer.\n\nSources:\n- https://example.com/a\n- Local relay cache";
+  assert.equal(stripTrailingSources(mixedList), mixedList);
+
+  const sourcesOnly = "Sources:\n- [Only](https://example.com/only)";
+  assert.equal(stripTrailingSources(sourcesOnly), sourcesOnly);
+});
+
+test("completeAssistantTurn and settlePendingAssistantTurn strip trailing Sources in history only", () => {
+  const body = "Verified via [the announcement](https://example.com/post).";
+  const fullReply = `${body}\n\nSources:\n- [Announcement](https://vertexaisearch.cloud.google.com/grounding-api-redirect/xyz)`;
+
+  const normalThread = {
+    history: [
+      { role: "system", content: "System" },
+      { role: "user", content: "Note" },
+    ],
+    visible: [{ id: "a1", role: "assistant", content: "", pending: true }],
+  };
+  completeAssistantTurn(normalThread, "a1", fullReply);
+  assert.equal(normalThread.visible[0].content, fullReply);
+  assert.equal(normalThread.visible[0].pending, false);
+  assert.deepEqual(normalThread.history.at(-1), {
+    role: "assistant",
+    content: body,
+  });
+
+  const pendingThread = {
+    history: [
+      { role: "system", content: "System" },
+      { role: "user", content: "Note" },
+      { role: "user", content: "Follow up?" },
+    ],
+    visible: [
+      { id: "u2", role: "user", content: "Follow up?" },
+      { id: "a2", role: "assistant", content: fullReply, pending: true },
+    ],
+    introStarted: true,
+  };
+  assert.equal(settlePendingAssistantTurn(pendingThread), undefined);
+  assert.equal(pendingThread.visible[1].content, fullReply);
+  assert.equal(pendingThread.visible[1].pending, false);
+  assert.deepEqual(pendingThread.history.at(-1), {
+    role: "assistant",
+    content: body,
+  });
+
+  const emptyPendingThread = {
+    history: [
+      { role: "system", content: "System" },
+      { role: "user", content: "Note" },
+      { role: "assistant", content: "Intro." },
+      { role: "user", content: "Draft follow-up" },
+    ],
+    visible: [
+      { id: "a1", role: "assistant", content: "Intro.", pending: false },
+      { id: "u2", role: "user", content: "Draft follow-up" },
+      { id: "a2", role: "assistant", content: "", pending: true },
+    ],
+    introStarted: true,
+  };
+  assert.equal(settlePendingAssistantTurn(emptyPendingThread), "Draft follow-up");
+  assert.equal(emptyPendingThread.visible.length, 1);
+  assert.equal(emptyPendingThread.history.length, 3);
+  assert.equal(emptyPendingThread.history.at(-1)?.role, "assistant");
+});
+
+test("systemPrompt nudges single focused web search only when search is enabled", () => {
+  const searchOn = systemPrompt(true, false, "en");
+  const searchOff = systemPrompt(false, false, "en");
+  assert.ok(searchOn.includes("at most one focused search"));
+  assert.ok(!searchOff.includes("at most one focused search"));
 });
