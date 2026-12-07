@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { formatChartValue, type ChartSpec } from "../ask-ai-chart";
+import { formatChartValue, toSvgId, type ChartSpec } from "../ask-ai-chart";
 import { Gridlines, seriesColor, truncateLabel } from "./shared";
 
 export function LineChart({
@@ -11,7 +11,7 @@ export function LineChart({
   activeIndex: number | null;
   onHover: (index: number | null) => void;
 }) {
-  const gradId = useId();
+  const gradId = toSvgId("ask-ai-line-grad", useId());
   const { data, unit } = spec;
   const width = 340;
   const height = 176;

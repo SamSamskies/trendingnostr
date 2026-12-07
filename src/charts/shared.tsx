@@ -1,5 +1,6 @@
 import { formatCompactNumber } from "../ask-ai-chart";
 
+// Matches MAX_PIE_SLICES (8) so capped pie charts never repeat slice colors.
 const SERIES_COLORS = [
   "#b45309",
   "#3f6212",
