@@ -73,11 +73,13 @@ export function LinkPreview({
 }) {
   const [status, setStatus] = useState<Status>({ kind: "loading" });
   const [imageFailed, setImageFailed] = useState(false);
+  const [wideImage, setWideImage] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setStatus({ kind: "loading" });
     setImageFailed(false);
+    setWideImage(false);
 
     loadPreview(url).then((data) => {
       if (cancelled) return;
@@ -117,7 +119,9 @@ export function LinkPreview({
 
   return (
     <a
-      className="note-link-preview"
+      className={
+        wideImage ? "note-link-preview note-link-preview-wide" : "note-link-preview"
+      }
       href={data.url || url}
       target="_blank"
       rel="noreferrer"
@@ -130,11 +134,19 @@ export function LinkPreview({
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
-          onError={() => setImageFailed(true)}
+          onLoad={(event) => {
+            const img = event.currentTarget;
+            setWideImage(
+              img.naturalWidth >= 400 &&
+                img.naturalWidth >= img.naturalHeight * 1.2
+            );
+          }}
+          onError={() => {
+            setImageFailed(true);
+            setWideImage(false);
+          }}
         />
-      ) : (
-        <span className="note-link-preview-thumb note-link-preview-thumb-empty" />
-      )}
+      ) : null}
       <span className="note-link-preview-body">
         <span className="note-link-preview-domain">
           {domain}

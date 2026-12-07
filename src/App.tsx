@@ -355,8 +355,10 @@ export default function App() {
   const [tipNote, setTipNote] = useState<LocatedEvent | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
+  const [controlsStuck, setControlsStuck] = useState(false);
   const askAiRef = useRef<AskAiPanelHandle>(null);
   const tipRef = useRef<TipDialogHandle>(null);
+  const controlsSentinelRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const resultsRef = useRef<HTMLOListElement>(null);
   const selectedNoteIdRef = useRef<string | null>(null);
@@ -452,6 +454,25 @@ export default function App() {
       visiblePageLength(displayEvents.length, prev)
     );
   }, [displayEvents.length]);
+
+  // Track when the sticky feed controls bar pins to the top of the viewport.
+  useEffect(() => {
+    const sentinel = controlsSentinelRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setControlsStuck(
+          !entry.isIntersecting && entry.boundingClientRect.top < 20
+        );
+      },
+      { rootMargin: "-13px 0px 0px 0px", threshold: 0 }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, []);
 
   // Expand the window when the sentinel scrolls into view.
   useEffect(() => {
@@ -647,21 +668,36 @@ export default function App() {
       </header>
 
       <div
-        className="feed-windows"
-        role="group"
-        aria-label="Trending time window"
-      >
-        {TRENDING_HOURS_OPTIONS.map((hours) => (
-          <button
-            key={hours}
-            type="button"
-            className="feed-window"
-            aria-pressed={trendingHours === hours}
-            onClick={() => setTrendingHours(hours)}
-          >
-            {hours}h
-          </button>
-        ))}
+        ref={controlsSentinelRef}
+        className="feed-controls-sentinel"
+        aria-hidden="true"
+      />
+      <div className={controlsStuck ? "feed-controls is-stuck" : "feed-controls"}>
+        <div
+          className="feed-windows"
+          role="group"
+          aria-label="Trending time window"
+        >
+          {TRENDING_HOURS_OPTIONS.map((hours) => (
+            <button
+              key={hours}
+              type="button"
+              className="feed-window"
+              aria-pressed={trendingHours === hours}
+              onClick={() => setTrendingHours(hours)}
+            >
+              {hours}h
+            </button>
+          ))}
+        </div>
+        <p
+          className="feed-nav-hint"
+          aria-label="Keyboard shortcuts: j for next note, k for previous note"
+        >
+          <kbd>j</kbd>
+          <kbd>k</kbd>
+          <span>navigate</span>
+        </p>
       </div>
 
       {loading ? (
