@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test, { afterEach } from "node:test";
+import { completeAssistantTurn } from "../src/ask-ai-context.ts";
 import {
   createHostedBackend,
   getOrCreateClientToken,
@@ -194,4 +195,33 @@ test("platform WAF and shared-service failures retain retryable browser errors w
     await assert.rejects(drain(session.request({ method: "chat", messages })), expected);
     assert.equal(localStorage.getItem("trendingnostr.inferenceSoftCount"), null);
   }
+});
+
+test("follow-up completeChat omits trailing Sources list while keeping UI links and inline links", async () => {
+  setup();
+  setHostedConsent(true);
+  const inlineBody = "That is [NIP-57](https://github.com/nostr-protocol/nips/blob/master/57.md) for Lightning zaps.";
+  const fullReply = `${inlineBody}\n\nSources:\n- [NIP-57 Spec](https://vertexaisearch.cloud.google.com/grounding-api-redirect/secret-long-token)\n- [Nostr Docs](https://vertexaisearch.cloud.google.com/grounding-api-redirect/another-token)`;
+  const thread = {
+    history: [...messages],
+    visible: [{ id: "a1", role: "assistant", content: "", pending: true }],
+  };
+  completeAssistantTurn(thread, "a1", fullReply);
+  thread.history.push({ role: "user", content: "How do zaps verify receipts?" });
+
+  let posted;
+  globalThis.fetch = async (_url, options = {}) => {
+    if (options.method === "GET") return Response.json({ ok: true });
+    posted = JSON.parse(options.body);
+    return Response.json({ content: "Via kind 9735 events." });
+  };
+
+  const result = await completeChat({ messages: thread.history });
+  assert.equal(result.content, "Via kind 9735 events.");
+  assert.equal(thread.visible[0].content, fullReply);
+  assert.deepEqual(posted.messages, [
+    ...messages,
+    { role: "assistant", content: inlineBody },
+    { role: "user", content: "How do zaps verify receipts?" },
+  ]);
 });
