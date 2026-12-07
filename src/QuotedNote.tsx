@@ -8,6 +8,7 @@ import {
   newlineRegex,
   normalizeHttpUrl,
   nostrBuildEmbedUrl,
+  wavlakeEmbedUrl,
   youtubeEmbedUrl,
 } from "./media";
 import {
@@ -55,8 +56,6 @@ type Status =
 
 const customEmojiRegex = /(:[A-Za-z0-9_-]+:)/g;
 const SHORTCODE = /^[A-Za-z0-9_-]+$/;
-const wavlakeRegex =
-  /(https?:\/\/(?:player\.|www\.)?wavlake\.com\/(?!top|new|artists|account|activity|login|preferences|feed|profile|shows)(?:(?:track|album)\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|[a-z-]+))/gi;
 
 function parseEmojiTags(tags: string[][]): Map<string, string> {
   const emojis = new Map<string, string>();
@@ -227,18 +226,15 @@ function QuoteBody({
         continue;
       }
 
-      if (part.match(wavlakeRegex)) {
-        const convertedUrl = part.replace(
-          /(?:player\.|www\.)?wavlake\.com/,
-          "embed.wavlake.com"
-        );
+      const wavlakeEmbed = wavlakeEmbedUrl(part);
+      if (wavlakeEmbed) {
         tokens.push({
           type: "node",
           node: (
             <iframe
               key={index}
               className="note-embed"
-              src={convertedUrl}
+              src={wavlakeEmbed}
               loading="lazy"
               title="WavLake Embed"
             />

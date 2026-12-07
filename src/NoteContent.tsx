@@ -6,6 +6,7 @@ import {
   newlineRegex,
   normalizeHttpUrl,
   nostrBuildEmbedUrl,
+  wavlakeEmbedUrl,
   youtubeEmbedUrl,
 } from "./media";
 import {
@@ -19,19 +20,20 @@ import {
 import { isSafeHttpUrl, type Kind0Profile } from "./identity";
 import { LinkPreview } from "./LinkPreview";
 import { coalesceMedia, type NoteContentToken } from "./noteMedia";
-import { KIND_HIGHLIGHT, KIND_LONG_FORM } from "./articleMeta";
+import {
+  KIND_HIGHLIGHT,
+  KIND_LONG_FORM,
+  KIND_MUSIC_ALBUM,
+} from "./articleMeta";
 import { nostrichHashtagHref, type OpenInKind } from "./nostr-clients";
 import { QuotedHighlight } from "./QuotedHighlight";
-import { QuotedLongForm } from "./QuotedLongForm";
+import { QuotedAddress } from "./QuotedLongForm";
 import { isQuoteableNoteKind, QuotedNote } from "./QuotedNote";
 import {
   lightningInvoiceRegex,
   parseLightningInvoice,
 } from "./lightningInvoice";
 import { LightningInvoiceCard } from "./LightningInvoiceCard";
-
-const wavlakeRegex =
-  /(https?:\/\/(?:player\.|www\.)?wavlake\.com\/(?!top|new|artists|account|activity|login|preferences|feed|profile|shows)(?:(?:track|album)\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|[a-z-]+))/gi;
 
 /** NIP-30 shortcodes: `:name:` with alphanumeric, hyphen, or underscore. */
 const customEmojiRegex = /(:[A-Za-z0-9_-]+:)/g;
@@ -185,12 +187,15 @@ function classifyPart(
       };
     }
 
-    // NIP-23 long-form article previews.
-    if (entity.type === "address" && entity.kind === KIND_LONG_FORM) {
+    // NIP-23 long-form article and kind 34139 music release previews.
+    if (
+      entity.type === "address" &&
+      (entity.kind === KIND_LONG_FORM || entity.kind === KIND_MUSIC_ALBUM)
+    ) {
       return {
         type: "node",
         node: (
-          <QuotedLongForm
+          <QuotedAddress
             key={index}
             addressRef={entity}
             profiles={profiles}
@@ -230,19 +235,15 @@ function classifyPart(
       };
     }
 
-    if (part.match(wavlakeRegex)) {
-      const convertedUrl = part.replace(
-        /(?:player\.|www\.)?wavlake\.com/,
-        "embed.wavlake.com"
-      );
-
+    const wavlakeEmbed = wavlakeEmbedUrl(part);
+    if (wavlakeEmbed) {
       return {
         type: "node",
         node: (
           <iframe
             key={index}
             className="note-embed"
-            src={convertedUrl}
+            src={wavlakeEmbed}
             loading="lazy"
             title="WavLake Embed"
           />
