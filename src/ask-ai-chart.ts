@@ -14,6 +14,7 @@ export type ChartSpec = {
 
 const VALID_TYPES = new Set<ChartType>(["bar", "line", "pie"]);
 const MAX_POINTS = 24;
+export const MAX_PIE_SLICES = 8;
 const MAX_LABEL_CHARS = 60;
 const MAX_TITLE_CHARS = 120;
 const MAX_UNIT_CHARS = 24;
@@ -90,6 +91,43 @@ function coerceFiniteNumber(value: unknown): number | null {
   return null;
 }
 
+function capPieSlices(data: ChartDatum[]): ChartDatum[] {
+  if (data.length <= MAX_PIE_SLICES) return data;
+
+  const named: Array<{ index: number; datum: ChartDatum }> = [];
+  let existingOther = 0;
+  for (let i = 0; i < data.length; i += 1) {
+    const datum = data[i];
+    if (datum.label.toLowerCase() === "other") {
+      existingOther += datum.value;
+    } else {
+      named.push({ index: i, datum });
+    }
+  }
+
+  const ranked = [...named].sort(
+    (a, b) => b.datum.value - a.datum.value || a.index - b.index,
+  );
+  const keptIndices = new Set(
+    ranked.slice(0, MAX_PIE_SLICES - 1).map((item) => item.index),
+  );
+
+  const result: ChartDatum[] = [];
+  let otherTotal = existingOther;
+  for (const item of named) {
+    if (keptIndices.has(item.index)) {
+      result.push(item.datum);
+    } else {
+      otherTotal += item.datum.value;
+    }
+  }
+
+  if (otherTotal > 0 || result.length === 0) {
+    result.push({ label: "Other", value: Number(otherTotal.toPrecision(12)) });
+  }
+  return result;
+}
+
 export function parseChartSpec(raw: string): ChartSpec | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
@@ -123,6 +161,7 @@ export function parseChartSpec(raw: string): ChartSpec | null {
 
   if (data.length === 0) return null;
 
+  let finalData = data;
   if (type === "pie") {
     let total = 0;
     for (const point of data) {
@@ -130,6 +169,7 @@ export function parseChartSpec(raw: string): ChartSpec | null {
       total += point.value;
     }
     if (total <= 0) return null;
+    finalData = capPieSlices(data);
   }
 
   const title = cleanText(record.title, MAX_TITLE_CHARS);
@@ -139,7 +179,7 @@ export function parseChartSpec(raw: string): ChartSpec | null {
     type: type as ChartType,
     ...(title ? { title } : {}),
     ...(unit ? { unit } : {}),
-    data,
+    data: finalData,
   };
 }
 
@@ -224,6 +264,14 @@ export function resolveChartState(
   const spec = parseChartSpec(raw);
   if (spec) return { kind: "chart", spec };
   return pending ? { kind: "pending" } : { kind: "unavailable" };
+}
+
+export function toSvgId(prefix: string, rawId: string): string {
+  const safe = rawId.replace(
+    /[^a-zA-Z0-9-]/g,
+    (ch) => `_${ch.codePointAt(0)?.toString(16) ?? ""}_`,
+  );
+  return `${prefix}-${safe}`;
 }
 
 export function formatChartValue(value: number, unit?: string): string {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import {
   formatChartValue,
   getBarChartLayout,
@@ -10,7 +10,11 @@ import { PieChart } from "./charts/PieChart";
 import { truncateLabel } from "./charts/shared";
 import "./AskAiChart.css";
 
-export function AskAiChart({ spec }: { spec: ChartSpec }) {
+export const AskAiChart = memo(function AskAiChart({
+  spec,
+}: {
+  spec: ChartSpec;
+}) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const barLayout = getBarChartLayout(spec);
   const showReadoutRow = spec.type === "line" || barLayout.vertical;
@@ -69,7 +73,7 @@ export function AskAiChart({ spec }: { spec: ChartSpec }) {
       ) : null}
     </figure>
   );
-}
+});
 
 export function AskAiChartPending() {
   return (

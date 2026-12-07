@@ -1,9 +1,16 @@
-import { Children, isValidElement, type ReactNode } from "react";
-import Markdown from "react-markdown";
+import {
+  Children,
+  createContext,
+  isValidElement,
+  useContext,
+  useMemo,
+  type ReactNode,
+} from "react";
+import Markdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   isChartFenceClassName,
-  resolveChartState,
+  parseChartSpec,
 } from "./ask-ai-chart";
 import {
   AskAiChart,
@@ -11,6 +18,16 @@ import {
   AskAiChartUnavailable,
 } from "./AskAiChart";
 import { isSafeHttpUrl } from "./identity";
+
+const PendingContext = createContext(false);
+
+const REMARK_PLUGINS: Options["remarkPlugins"] = [
+  [remarkGfm, { singleTilde: false }],
+];
+
+function transformSafeUrl(value: string): string {
+  return isSafeHttpUrl(value) ? value : "";
+}
 
 function hrefIfSafe(href: string | undefined): string | undefined {
   if (!href || !isSafeHttpUrl(href)) return undefined;
@@ -33,6 +50,35 @@ function extractChartCode(children: ReactNode): string | null {
   return null;
 }
 
+function AskAiChartBlock({ source }: { source: string }) {
+  const pending = useContext(PendingContext);
+  const spec = useMemo(() => parseChartSpec(source), [source]);
+  if (spec) return <AskAiChart spec={spec} />;
+  return pending ? <AskAiChartPending /> : <AskAiChartUnavailable />;
+}
+
+const MARKDOWN_COMPONENTS: Components = {
+  a({ href, children }) {
+    const safe = hrefIfSafe(href);
+    if (!safe) return <>{children}</>;
+    return (
+      <a href={safe} target="_blank" rel="noreferrer">
+        {children}
+      </a>
+    );
+  },
+  pre({ children }) {
+    const chartSource = extractChartCode(children);
+    if (chartSource !== null) {
+      return <AskAiChartBlock source={chartSource} />;
+    }
+    return <pre>{children}</pre>;
+  },
+  img() {
+    return null;
+  },
+};
+
 export function AskAiMarkdown({
   children,
   pending = false,
@@ -42,36 +88,15 @@ export function AskAiMarkdown({
 }) {
   return (
     <div className="ask-ai-md">
-      <Markdown
-        remarkPlugins={[[remarkGfm, { singleTilde: false }]]}
-        urlTransform={(value) => (isSafeHttpUrl(value) ? value : "")}
-        components={{
-          a({ href, children }) {
-            const safe = hrefIfSafe(href);
-            if (!safe) return <>{children}</>;
-            return (
-              <a href={safe} target="_blank" rel="noreferrer">
-                {children}
-              </a>
-            );
-          },
-          pre({ children }) {
-            const chartSource = extractChartCode(children);
-            if (chartSource !== null) {
-              const state = resolveChartState(chartSource, pending);
-              if (state.kind === "chart") return <AskAiChart spec={state.spec} />;
-              if (state.kind === "pending") return <AskAiChartPending />;
-              return <AskAiChartUnavailable />;
-            }
-            return <pre>{children}</pre>;
-          },
-          img() {
-            return null;
-          },
-        }}
-      >
-        {children}
-      </Markdown>
+      <PendingContext.Provider value={pending}>
+        <Markdown
+          remarkPlugins={REMARK_PLUGINS}
+          urlTransform={transformSafeUrl}
+          components={MARKDOWN_COMPONENTS}
+        >
+          {children}
+        </Markdown>
+      </PendingContext.Provider>
     </div>
   );
 }
