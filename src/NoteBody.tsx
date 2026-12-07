@@ -4,6 +4,49 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 const COLLAPSED_MAX_HEIGHT_PX = 580;
 /** Only collapse when content exceeds the cap by more than this (avoids "Show more" for a line or two). */
 const COLLAPSED_OVERFLOW_SLACK_PX = 56;
+/** Must match `.note-link-preview-wide .note-link-preview-thumb` max-height (20rem @ 16px). */
+const LINK_PREVIEW_WIDE_THUMB_MAX_PX = 320;
+/** Domain + clamped title/desc + padding under a wide OG thumb. */
+const LINK_PREVIEW_WIDE_BODY_PX = 120;
+/** Side-card floor while a preview has no pending wide image. */
+const LINK_PREVIEW_SIDE_MIN_PX = 100;
+
+/**
+ * Landscape OG thumbs flip to stacked wide layout only after onLoad
+ * (`note-link-preview-wide`). Detect that pending growth so overflow is
+ * measured before the snap. Mirrors LinkPreview's wide heuristic and the
+ * `min-width: 641px` media query in index.css.
+ */
+function linkPreviewPendingWideHeight(
+  card: HTMLElement,
+  rootWidth: number
+): number | null {
+  if (card.classList.contains("note-link-preview-wide")) return null;
+  if (
+    typeof matchMedia === "function" &&
+    !matchMedia("(min-width: 641px)").matches
+  ) {
+    return null;
+  }
+
+  const thumb = card.querySelector<HTMLImageElement>(
+    "img.note-link-preview-thumb"
+  );
+  if (!thumb) return null;
+
+  const knownWide =
+    thumb.complete &&
+    thumb.naturalWidth > 0 &&
+    thumb.naturalWidth >= 400 &&
+    thumb.naturalWidth >= thumb.naturalHeight * 1.2;
+  const stillLoading = !thumb.complete || thumb.naturalWidth === 0;
+  if (!knownWide && !stillLoading) return null;
+
+  const width = card.clientWidth || rootWidth;
+  if (width <= 0) return null;
+  const thumbH = Math.min(width / 1.91, LINK_PREVIEW_WIDE_THUMB_MAX_PX);
+  return thumbH + LINK_PREVIEW_WIDE_BODY_PX;
+}
 
 /**
  * Lazy images/videos often have 0 height until loaded. Estimate a 9:16 box
@@ -14,6 +57,7 @@ const COLLAPSED_OVERFLOW_SLACK_PX = 56;
  */
 function unloadedMediaExtraHeight(root: HTMLElement): number {
   let extra = 0;
+  const rootWidth = root.clientWidth;
 
   // Standalone images, plus lone MediaGrid images (natural aspect, no reserved
   // cell). Multi-item grids keep square aspect-ratio cells — skip those thumbs.
@@ -21,7 +65,7 @@ function unloadedMediaExtraHeight(root: HTMLElement): number {
     "img.note-image, .note-media-grid[data-count='1'] img.note-media-grid-thumb"
   )) {
     if (img.complete) continue;
-    const width = img.clientWidth || root.clientWidth;
+    const width = img.clientWidth || rootWidth;
     if (width <= 0) continue;
     extra += Math.max(0, (width * 16) / 9 - img.clientHeight);
   }
@@ -31,7 +75,7 @@ function unloadedMediaExtraHeight(root: HTMLElement): number {
   )) {
     if (video.closest(".note-media-grid")) continue;
     if (video.readyState >= HTMLMediaElement.HAVE_METADATA) continue;
-    const width = video.clientWidth || root.clientWidth;
+    const width = video.clientWidth || rootWidth;
     if (width <= 0) continue;
     extra += Math.max(0, (width * 16) / 9 - video.clientHeight);
   }
@@ -40,7 +84,13 @@ function unloadedMediaExtraHeight(root: HTMLElement): number {
   for (const card of root.querySelectorAll<HTMLElement>(
     ".note-link-preview, .note-quote-loading"
   )) {
-    const minHeight = card.classList.contains("note-quote-loading") ? 88 : 100;
+    if (card.classList.contains("note-quote-loading")) {
+      extra += Math.max(0, 88 - card.clientHeight);
+      continue;
+    }
+
+    const pendingWide = linkPreviewPendingWideHeight(card, rootWidth);
+    const minHeight = pendingWide ?? LINK_PREVIEW_SIDE_MIN_PX;
     extra += Math.max(0, minHeight - card.clientHeight);
   }
 
