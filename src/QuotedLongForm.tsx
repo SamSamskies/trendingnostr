@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { Avatar } from "./Avatar";
 import {
   encodeNaddr,
+  formatMusicAlbumMetaLine,
   KIND_LONG_FORM,
+  KIND_MUSIC_ALBUM,
   readLongFormMeta,
-  type LongFormMeta,
+  readMusicAlbumMeta,
 } from "./articleMeta";
 import { encodeNpub, type Kind0Profile } from "./identity";
 import {
@@ -22,17 +24,54 @@ import {
   readCachedKind0Profiles,
 } from "./nostr";
 
+type AddressPreviewCardMeta = {
+  title: string | null;
+  metaLine: string | null;
+  summary: string | null;
+  image: string | null;
+  tags: string[];
+};
+
 type Status =
   | { kind: "loading" }
   | {
       kind: "ready";
       pubkey: string;
       createdAt: number;
-      meta: LongFormMeta;
+      card: AddressPreviewCardMeta;
       profile?: Kind0Profile;
       code: string;
     }
   | { kind: "fallback" };
+
+function isSupportedAddressKind(kind: number): boolean {
+  return kind === KIND_LONG_FORM || kind === KIND_MUSIC_ALBUM;
+}
+
+function readAddressCardMeta(
+  kind: number,
+  event: Parameters<typeof readLongFormMeta>[0]
+): AddressPreviewCardMeta {
+  if (kind === KIND_MUSIC_ALBUM) {
+    const album = readMusicAlbumMeta(event);
+    return {
+      title: album.title ?? album.alt,
+      metaLine: formatMusicAlbumMetaLine(album),
+      summary: album.description,
+      image: album.image,
+      tags: album.tags,
+    };
+  }
+
+  const longForm = readLongFormMeta(event);
+  return {
+    title: longForm.title,
+    metaLine: null,
+    summary: longForm.summary,
+    image: longForm.image,
+    tags: longForm.tags,
+  };
+}
 
 function FallbackLink({
   code,
@@ -59,7 +98,8 @@ function FallbackLink({
   );
 }
 
-export function QuotedLongForm({
+/** Preview card for supported addressable `naddr` events (kind 30023 articles, kind 34139 music releases). */
+export function QuotedAddress({
   addressRef,
   profiles = {},
   onOpen,
@@ -69,13 +109,13 @@ export function QuotedLongForm({
   onOpen?: (kind: OpenInKind, code: string) => void;
 }) {
   const [status, setStatus] = useState<Status>(() => {
-    if (addressRef.kind !== KIND_LONG_FORM) return { kind: "fallback" };
+    if (!isSupportedAddressKind(addressRef.kind)) return { kind: "fallback" };
     return { kind: "loading" };
   });
   const [imageFailed, setImageFailed] = useState(false);
 
   useEffect(() => {
-    if (addressRef.kind !== KIND_LONG_FORM) {
+    if (!isSupportedAddressKind(addressRef.kind)) {
       setStatus({ kind: "fallback" });
       return;
     }
@@ -85,13 +125,13 @@ export function QuotedLongForm({
     setImageFailed(false);
 
     void fetchEventByAddress(
-      KIND_LONG_FORM,
+      addressRef.kind,
       addressRef.pubkey,
       addressRef.identifier,
       addressRef.relayHints
     ).then(async (event) => {
       if (cancelled) return;
-      if (!event || event.kind !== KIND_LONG_FORM) {
+      if (!event || event.kind !== addressRef.kind) {
         setStatus({ kind: "fallback" });
         return;
       }
@@ -101,7 +141,7 @@ export function QuotedLongForm({
         profiles[pubkey] ?? readCachedKind0Profiles([pubkey])[pubkey];
       const code =
         encodeNaddr(
-          KIND_LONG_FORM,
+          addressRef.kind,
           pubkey,
           addressRef.identifier,
           addressRef.relayHints
@@ -111,7 +151,7 @@ export function QuotedLongForm({
         kind: "ready",
         pubkey,
         createdAt: event.created_at,
-        meta: readLongFormMeta(event),
+        card: readAddressCardMeta(addressRef.kind, event),
         profile: cached,
         code,
       });
@@ -159,12 +199,12 @@ export function QuotedLongForm({
     );
   }
 
-  const { pubkey, createdAt, meta, code } = status;
+  const { pubkey, createdAt, card, code } = status;
   const profile = profiles[pubkey] ?? status.profile;
   const name = profileLabel(pubkey, profile?.displayName);
   const npub = encodeNpub(pubkey);
-  const title = meta.title || addressRef.identifier;
-  const showImage = Boolean(meta.image) && !imageFailed;
+  const title = card.title || addressRef.identifier;
+  const showImage = Boolean(card.image) && !imageFailed;
 
   const nameEl = npub ? (
     <a
@@ -211,7 +251,7 @@ export function QuotedLongForm({
         {showImage ? (
           <img
             className="note-longform-thumb"
-            src={meta.image!}
+            src={card.image!}
             alt=""
             loading="lazy"
             decoding="async"
@@ -223,12 +263,15 @@ export function QuotedLongForm({
         )}
         <span className="note-longform-body">
           <span className="note-longform-title">{title}</span>
-          {meta.summary ? (
-            <span className="note-longform-summary">{meta.summary}</span>
+          {card.metaLine ? (
+            <span className="note-longform-meta">{card.metaLine}</span>
           ) : null}
-          {meta.tags.length > 0 ? (
+          {card.summary ? (
+            <span className="note-longform-summary">{card.summary}</span>
+          ) : null}
+          {card.tags.length > 0 ? (
             <span className="note-longform-tags">
-              {meta.tags.slice(0, 6).map((tag) => (
+              {card.tags.slice(0, 6).map((tag) => (
                 <span key={tag} className="note-longform-tag">
                   #{tag}
                 </span>
@@ -240,3 +283,5 @@ export function QuotedLongForm({
     </div>
   );
 }
+
+export const QuotedLongForm = QuotedAddress;

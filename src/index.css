@@ -1012,6 +1012,13 @@ a.note-longform-preview:hover {
   -webkit-line-clamp: 2;
 }
 
+.note-longform-meta {
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
 .note-longform-summary {
   display: -webkit-box;
   overflow: hidden;

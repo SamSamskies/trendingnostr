@@ -252,6 +252,108 @@ export function youtubeEmbedUrl(raw: string): string | null {
   }
 }
 
+const WAVLAKE_HOSTS = new Set([
+  "wavlake.com",
+  "www.wavlake.com",
+  "player.wavlake.com",
+  "embed.wavlake.com",
+]);
+
+const WAVLAKE_UUID_RE =
+  /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+
+const WAVLAKE_ARTIST_SLUG_RE = /^[a-z-]+$/i;
+
+const WAVLAKE_RESERVED_SLUGS = new Set([
+  "top",
+  "new",
+  "artists",
+  "artist",
+  "account",
+  "activity",
+  "login",
+  "logout",
+  "signup",
+  "preferences",
+  "settings",
+  "feed",
+  "profile",
+  "shows",
+  "album",
+  "track",
+  "playlist",
+  "song",
+  "release",
+  "channel",
+  "library",
+  "studio",
+  "search",
+  "radio",
+  "listen",
+  "explore",
+  "discover",
+  "trending",
+  "charts",
+  "genres",
+  "home",
+  "about",
+  "support",
+  "faq",
+  "privacy",
+  "terms",
+  "wallet",
+  "credits",
+  "subscribe",
+  "upload",
+  "embed",
+  "api",
+  "notifications",
+]);
+
+/**
+ * Build an `embed.wavlake.com` URL for legacy track/album UUIDs and artist slugs.
+ * Relaunched Wavlake `naddr` / multi-segment URLs return `null` so they fall
+ * through to standard Open Graph link previews instead of 404ing the embed player.
+ */
+export function wavlakeEmbedUrl(raw: string): string | null {
+  const url = normalizeHttpUrl(raw);
+
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (!WAVLAKE_HOSTS.has(host)) return null;
+
+    const segments = parsed.pathname.split("/").filter(Boolean);
+    if (segments.length === 2) {
+      const kind = segments[0].toLowerCase();
+      if (
+        (kind === "track" || kind === "album") &&
+        WAVLAKE_UUID_RE.test(segments[1])
+      ) {
+        return `https://embed.wavlake.com/${kind}/${segments[1].toLowerCase()}${parsed.search}`;
+      }
+      return null;
+    }
+
+    if (segments.length === 1) {
+      const slug = segments[0];
+      if (
+        WAVLAKE_ARTIST_SLUG_RE.test(slug) &&
+        !WAVLAKE_RESERVED_SLUGS.has(slug.toLowerCase())
+      ) {
+        return `https://embed.wavlake.com/${slug}${parsed.search}`;
+      }
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function classifyUrl(url: string, tags: string[][] = []): MediaKind | null {
   const normalized = normalizeHttpUrl(url);
   const imeta = parseImeta(tags);
