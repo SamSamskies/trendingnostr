@@ -17,6 +17,7 @@
 import { getCache } from "@vercel/functions";
 import { HIDDEN_AUTHOR_PUBKEYS } from "../lib/hiddenAuthors.js";
 import { applyCors, originAllowed, requestOrigin } from "../lib/http.js";
+import { isEligibleTrendingNote } from "../lib/noteContent.js";
 import {
   buildTrendingFeed,
   isTrendingHours,
@@ -89,12 +90,16 @@ function isFeedShape(value) {
   return Array.isArray(value.notes) && value.engagementById != null;
 }
 
-/** Drop authors banned after this blob was built (Runtime Cache can outlive a deploy). */
-function stripHiddenAuthors(feed) {
+/**
+ * Drop notes disallowed after this blob was built (Runtime Cache can outlive a
+ * deploy): newly hidden authors or newly ineligible content (e.g. XSS, bans).
+ */
+function stripDisallowedNotes(feed) {
   const notes = feed.notes.filter(
     (note) =>
-      typeof note?.pubkey !== "string" ||
-      !HIDDEN_AUTHOR_PUBKEYS.has(note.pubkey.toLowerCase())
+      (typeof note?.pubkey !== "string" ||
+        !HIDDEN_AUTHOR_PUBKEYS.has(note.pubkey.toLowerCase())) &&
+      isEligibleTrendingNote(note)
   );
   if (notes.length === feed.notes.length) return feed;
   const keep = new Set(notes.map((note) => note.id.toLowerCase()));
@@ -138,7 +143,7 @@ async function getOrBuildFeed(hours, refresh) {
     const cached = await runtimeCache.get(key);
     if (isFeedShape(cached)) {
       if (!refresh) {
-        return { feed: stripHiddenAuthors(cached), layer: "runtime" };
+        return { feed: stripDisallowedNotes(cached), layer: "runtime" };
       }
       previous = cached;
     }

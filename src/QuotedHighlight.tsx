@@ -21,6 +21,7 @@ import {
   fetchEventById,
   formatCreateAtDate,
   getKind0Profiles,
+  hasXssPayload,
   readCachedKind0Profiles,
 } from "./nostr";
 
@@ -154,7 +155,7 @@ export function QuotedHighlight({
       noteRef.author
     ).then(async (event) => {
       if (cancelled) return;
-      if (!event || event.kind !== KIND_HIGHLIGHT) {
+      if (!event || event.kind !== KIND_HIGHLIGHT || hasXssPayload(event)) {
         setStatus({ kind: "fallback" });
         return;
       }

@@ -32,6 +32,7 @@ import {
   fetchEventById,
   formatCreateAtDate,
   getKind0Profiles,
+  hasXssPayload,
   readCachedKind0Profiles,
 } from "./nostr";
 
@@ -355,7 +356,11 @@ export function QuotedNote({
       noteRef.author
     ).then(async (event) => {
       if (cancelled) return;
-      if (!event || !QUOTEABLE_NOTE_KINDS.has(event.kind)) {
+      if (
+        !event ||
+        !QUOTEABLE_NOTE_KINDS.has(event.kind) ||
+        hasXssPayload(event)
+      ) {
         setStatus({ kind: "fallback" });
         return;
       }

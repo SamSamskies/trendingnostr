@@ -118,8 +118,28 @@ export declare function hasDownrankedHashtag(
 ): boolean;
 
 /**
- * Displayable body, no banned link host, no banned hashtag, and no banned
- * word — used before ranking / feed assembly.
+ * True when a string contains a likely XSS attack payload (`javascript:` /
+ * `vbscript:` URI payloads, scriptable `data:` URIs, or HTML/SVG script/event
+ * handler injections).
+ */
+export declare function hasXssContent(content: unknown): boolean;
+
+/**
+ * True when a note contains an XSS payload in its content or tag values.
+ */
+export declare function hasXssPayload(
+  note:
+    | {
+        tags?: string[][];
+        content?: unknown;
+      }
+    | null
+    | undefined
+): boolean;
+
+/**
+ * Displayable body, no banned link host, no banned hashtag, no banned word,
+ * and no XSS payload — used before ranking / feed assembly.
  */
 export declare function isEligibleTrendingNote(note: {
   tags?: string[][];
