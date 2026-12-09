@@ -105,6 +105,8 @@ export {
   hasBannedHashtag,
   hasBannedWord,
   hasDownrankedHashtag,
+  hasXssContent,
+  hasXssPayload,
   activeDownrankedHashtags,
   isEligibleTrendingNote,
   MAX_HASHTAG_TAGS,
