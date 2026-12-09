@@ -141,6 +141,7 @@ test("does not false-positive on normal notes, developer prose, or safe markup m
     "JavaScript: localStorage keys persist across reloads.",
     "JavaScript: nostr relays make clients feel snappy.",
     "Never put an unescaped <script> tag into user-generated HTML.",
+    "Escape both <script> and </script> when writing about HTML injection.",
     "Semantic HTML tip: use <main> and <article> instead of nested <div> tags.",
     "Love this community <3",
     "In math, x < y and y > z.",
