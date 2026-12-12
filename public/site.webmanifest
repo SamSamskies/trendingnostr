@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "Trending Nostr",
+  "short_name": "Trending Nostr",
+  "description": "Browse trending Nostr notes across 4h, 12h, 24h, and 48h windows—ranked by zaps, replies, and reactions, with Ask AI context and no login required.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#e6e9e1",
+  "theme_color": "#e6e9e1",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

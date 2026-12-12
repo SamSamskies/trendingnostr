@@ -3,54 +3,72 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#e6e9e1" />
+    <title>Trending Nostr — Live Feed of Top Nostr Notes</title>
     <meta
       name="description"
-      content="Read-only feed of trending Nostr notes"
+      content="Browse trending Nostr notes across 4h, 12h, 24h, and 48h windows—ranked by zaps, replies, and reactions, with Ask AI context and no login required."
     />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1"
+    />
+    <meta name="application-name" content="Trending Nostr" />
+    <meta name="theme-color" content="#e6e9e1" />
+    <meta name="color-scheme" content="light" />
+    <link rel="canonical" href="https://trendingnostr.com/" />
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:site_name" content="Trending Nostr" />
-    <meta property="og:title" content="Trending Nostr" />
+    <meta property="og:url" content="https://trendingnostr.com/" />
+    <meta
+      property="og:title"
+      content="Trending Nostr — Live Feed of Top Nostr Notes"
+    />
     <meta
       property="og:description"
-      content="Read-only feed of trending Nostr notes"
+      content="Browse trending Nostr notes across 4h, 12h, 24h, and 48h windows—ranked by zaps, replies, and reactions, with Ask AI context and no login required."
     />
     <meta
       property="og:image"
-      content="https://trendingnostr.vercel.app/og-image.png"
+      content="https://trendingnostr.com/og-image.jpg"
     />
     <meta
       property="og:image:secure_url"
-      content="https://trendingnostr.vercel.app/og-image.png"
+      content="https://trendingnostr.com/og-image.jpg"
     />
-    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Trending Nostr — read-only feed of trending Nostr notes"
-    />
-    <meta
-      property="og:url"
-      content="https://trendingnostr.vercel.app/"
+      content="Trending Nostr — live read-only feed of top trending Nostr notes"
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Trending Nostr" />
+    <meta name="twitter:url" content="https://trendingnostr.com/" />
+    <meta
+      name="twitter:title"
+      content="Trending Nostr — Live Feed of Top Nostr Notes"
+    />
     <meta
       name="twitter:description"
-      content="Read-only feed of trending Nostr notes"
+      content="Browse trending Nostr notes across 4h, 12h, 24h, and 48h windows—ranked by zaps, replies, and reactions, with Ask AI context and no login required."
     />
     <meta
       name="twitter:image"
-      content="https://trendingnostr.vercel.app/og-image.png"
+      content="https://trendingnostr.com/og-image.jpg"
     />
     <meta
       name="twitter:image:alt"
-      content="Trending Nostr — read-only feed of trending Nostr notes"
+      content="Trending Nostr — live read-only feed of top trending Nostr notes"
     />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="icon" href="/favicon.png" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" href="/favicon.png" type="image/png" sizes="64x64" />
+    <link
+      rel="apple-touch-icon"
+      href="/apple-touch-icon.png"
+      sizes="180x180"
+    />
+    <link rel="manifest" href="/site.webmanifest" />
     <meta name="apple-mobile-web-app-title" content="Trending Nostr" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -58,10 +76,62 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:ital,wght@0,400..700;1,400..700&family=Sora:wght@600;700&display=swap"
       rel="stylesheet"
     />
-    <title>Trending Nostr</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://trendingnostr.com/#website",
+            "url": "https://trendingnostr.com/",
+            "name": "Trending Nostr",
+            "description": "Browse trending Nostr notes across 4h, 12h, 24h, and 48h windows—ranked by zaps, replies, and reactions, with Ask AI context and no login required.",
+            "inLanguage": "en"
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://trendingnostr.com/#app",
+            "name": "Trending Nostr",
+            "url": "https://trendingnostr.com/",
+            "description": "Browse trending Nostr notes across 4h, 12h, 24h, and 48h windows—ranked by zaps, replies, and reactions, with Ask AI context and no login required.",
+            "applicationCategory": "SocialNetworkingApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "image": "https://trendingnostr.com/og-image.jpg",
+            "sameAs": [
+              "https://github.com/SamSamskies/trendingnostr"
+            ],
+            "isPartOf": {
+              "@id": "https://trendingnostr.com/#website"
+            }
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
-    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <noscript>
+      <main>
+        <h1>Trending Nostr</h1>
+        <p>
+          Browse trending Nostr notes across 4h, 12h, 24h, and 48h
+          windows—ranked by zaps, replies, and reactions, with Ask AI context
+          and no login required.
+        </p>
+        <p>JavaScript is required to load the live Trending Nostr feed.</p>
+        <p>
+          <a href="https://github.com/SamSamskies/trendingnostr"
+            >View source on GitHub</a
+          >
+        </p>
+      </main>
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/index.tsx"></script>
   </body>
