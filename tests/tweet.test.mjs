@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import handler from "../api/tweet.js";
+import handler, { createTweetHandler } from "../api/tweet.js";
 import {
   fetchTweet,
   getSyndicationToken,
@@ -205,10 +205,12 @@ test("normalizeFxTwitter handles nested quotes, media, articles, and unsafe URLs
     "https://pbs.twimg.com/ext_tw_video_thumb/thumb.jpg"
   );
   assert.equal(normalized.media[2].type, "gif");
+  assert.equal(normalized.truncated, false);
 
   assert.ok(normalized.quote);
   assert.equal(normalized.quote.authorAvatar, null);
   assert.equal(normalized.quote.media.length, 1);
+  assert.equal(normalized.quote.truncated, false);
   assert.equal("quote" in normalized.quote, false);
 
   const articleTweet = normalizeFxTwitter({
@@ -291,9 +293,27 @@ test("normalizeSyndicationTweet slices Unicode range, decodes entities, and stri
   assert.equal(tweet.text, "🔥 A & B example.com/post");
   assert.equal(tweet.media.length, 1);
   assert.equal(tweet.media[0].alt, "Nice photo");
+  assert.equal(tweet.truncated, false);
   assert.ok(tweet.quote);
   assert.equal(tweet.quote.text, "Quoted <text>");
+  assert.equal(tweet.quote.truncated, false);
   assert.equal("quote" in tweet.quote, false);
+
+  const truncatedTweet = normalizeSyndicationTweet({
+    __typename: "Tweet",
+    id_str: "1523695856074969099",
+    text: "Long post truncated around 280 chars",
+    note_tweet: { id: "Tm90ZVR3ZWV0UmVzdWx0czoxMjM=" },
+    user: { name: "Alice", screen_name: "alice" },
+    quoted_tweet: {
+      id_str: "998",
+      text: "Long quoted post truncated",
+      note_tweet: { id: "Tm90ZVR3ZWV0UmVzdWx0czo0NTY=" },
+      user: { name: "Bob", screen_name: "bob" },
+    },
+  });
+  assert.equal(truncatedTweet.truncated, true);
+  assert.equal(truncatedTweet.quote.truncated, true);
 
   assert.equal(
     normalizeSyndicationTweet({ __typename: "TweetTombstone" }),
@@ -382,4 +402,63 @@ test("api/tweet handler rejects wrong method, forbidden origin, and invalid id",
   await handler({ method: "GET", headers: {}, url: "/api/tweet" }, missingIdRes);
   assert.equal(missingIdRes.result.statusCode, 400);
   assert.deepEqual(missingIdRes.result.body, { error: "invalid_tweet_id" });
+});
+
+test("createTweetHandler uses shorter CDN cache for truncated syndication tweets", async () => {
+  const fullHandler = createTweetHandler({
+    fetchTweetImpl: async () => ({
+      status: "ok",
+      provider: "fxtwitter",
+      tweet: {
+        id: "12345",
+        url: "https://x.com/test/status/12345",
+        authorName: "Test",
+        authorHandle: "test",
+        authorAvatar: null,
+        text: "Full post",
+        createdAt: null,
+        media: [],
+        article: null,
+        truncated: false,
+        quote: null,
+      },
+    }),
+  });
+  const fullRes = createMockRes();
+  await fullHandler({ method: "GET", headers: {}, query: { id: "12345" } }, fullRes);
+  assert.equal(fullRes.result.statusCode, 200);
+  assert.equal(
+    fullRes.result.headers.get("cache-control"),
+    "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
+  );
+
+  const truncatedHandler = createTweetHandler({
+    fetchTweetImpl: async () => ({
+      status: "ok",
+      provider: "syndication",
+      tweet: {
+        id: "12345",
+        url: "https://x.com/test/status/12345",
+        authorName: "Test",
+        authorHandle: "test",
+        authorAvatar: null,
+        text: "Truncated post",
+        createdAt: null,
+        media: [],
+        article: null,
+        truncated: true,
+        quote: null,
+      },
+    }),
+  });
+  const truncatedRes = createMockRes();
+  await truncatedHandler(
+    { method: "GET", headers: {}, query: { id: "12345" } },
+    truncatedRes
+  );
+  assert.equal(truncatedRes.result.statusCode, 200);
+  assert.equal(
+    truncatedRes.result.headers.get("cache-control"),
+    "public, max-age=60, s-maxage=120"
+  );
 });

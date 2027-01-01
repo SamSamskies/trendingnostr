@@ -1020,6 +1020,7 @@ a.note-tweet-source:hover {
 .note-tweet-media[data-count="1"] .note-tweet-media-item img {
   display: block;
   width: 100%;
+  height: auto;
   max-height: 16rem;
   object-fit: cover;
 }
@@ -1103,6 +1104,7 @@ a.note-tweet-article:hover {
 .note-tweet-article-cover {
   display: block;
   width: 100%;
+  aspect-ratio: 1.91 / 1;
   max-height: 12rem;
   object-fit: cover;
   border-bottom: 1px solid var(--line);
@@ -1183,6 +1185,48 @@ a.note-tweet-nested:hover {
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
+}
+
+.note-tweet-read-more {
+  display: inline-block;
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.note-tweet-read-more:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+
+.note-tweet-truncated-note {
+  display: inline-block;
+  margin-top: 0.25rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.note-tweet-nested-link {
+  display: inline-block;
+  margin-top: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.note-tweet-nested-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+
+.note-quote .note-tweet {
+  background: var(--panel);
+}
+
+.note-tweet-compact .note-tweet-text {
+  -webkit-line-clamp: 5;
 }
 
 .note-tweet-nested-article {

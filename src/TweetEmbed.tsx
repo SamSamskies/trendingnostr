@@ -27,6 +27,7 @@ export type QuotedTweetData = {
   createdAt: number | null;
   media: TweetMediaItem[];
   article: TweetArticlePreview | null;
+  truncated: boolean;
 };
 
 export type TweetData = QuotedTweetData & {
@@ -96,6 +97,7 @@ function parseTweetNode(raw: unknown): QuotedTweetData | null {
         : null,
     media: parseMedia(record.media),
     article: parseArticle(record.article),
+    truncated: Boolean(record.truncated),
   };
 }
 
@@ -179,6 +181,12 @@ function PlayBadge() {
   );
 }
 
+function withEllipsis(text: string, truncated: boolean): string {
+  if (!truncated || !text) return text;
+  if (text.endsWith("…") || text.endsWith("...")) return text;
+  return `${text}…`;
+}
+
 function TweetMediaContent({
   media,
   compact = false,
@@ -203,6 +211,13 @@ function TweetMediaContent({
           <img
             src={item.url}
             alt={item.alt ?? ""}
+            width={item.width ?? undefined}
+            height={item.height ?? undefined}
+            style={
+              visible.length === 1 && item.width && item.height
+                ? { aspectRatio: `${item.width} / ${item.height}` }
+                : undefined
+            }
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
@@ -259,9 +274,11 @@ function TweetArticleCard({ article }: { article: TweetArticlePreview }) {
 export function TweetEmbed({
   tweet,
   label,
+  compact = false,
 }: {
   tweet: TweetRef;
   label: string;
+  compact?: boolean;
 }) {
   const [status, setStatus] = useState<Status>({ kind: "loading" });
 
@@ -291,7 +308,7 @@ export function TweetEmbed({
   if (status.kind === "loading") {
     return (
       <span
-        className="note-quote note-quote-loading note-tweet note-tweet-loading"
+        className={`note-quote note-quote-loading note-tweet note-tweet-loading${compact ? " note-tweet-compact" : ""}`}
         aria-hidden="true"
       >
         <span className="note-quote-author">
@@ -315,7 +332,7 @@ export function TweetEmbed({
     : data.url;
 
   return (
-    <article className="note-quote note-tweet">
+    <article className={`note-quote note-tweet${compact ? " note-tweet-compact" : ""}`}>
       <div className="note-tweet-header">
         <div className="note-quote-author">
           <Avatar
@@ -356,7 +373,22 @@ export function TweetEmbed({
         </a>
       </div>
 
-      {data.text ? <p className="note-tweet-text">{data.text}</p> : null}
+      {data.text ? (
+        <p className="note-tweet-text">
+          {withEllipsis(data.text, data.truncated)}
+        </p>
+      ) : null}
+
+      {data.truncated ? (
+        <a
+          className="note-tweet-read-more"
+          href={data.url}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Read full post on X
+        </a>
+      ) : null}
 
       {data.article ? (
         <a
@@ -376,43 +408,64 @@ export function TweetEmbed({
           target="_blank"
           rel="noreferrer"
         >
-          <TweetMediaContent media={data.media} />
+          <TweetMediaContent media={data.media} compact={compact} />
         </a>
       ) : null}
 
       {data.quote ? (
-        <a
-          className="note-tweet-nested"
-          href={data.quote.url}
-          target="_blank"
-          rel="noreferrer"
-        >
-          <span className="note-tweet-nested-author">
-            <Avatar
-              src={data.quote.authorAvatar ?? undefined}
-              pubkey={data.quote.authorHandle || data.quote.id}
-            />
-            <span className="note-tweet-nested-name">
-              {data.quote.authorName}
+        compact ? (
+          <a
+            className="note-tweet-nested-link"
+            href={data.quote.url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Quoted{" "}
+            {data.quote.authorHandle
+              ? `@${data.quote.authorHandle}`
+              : data.quote.authorName}
+          </a>
+        ) : (
+          <a
+            className="note-tweet-nested"
+            href={data.quote.url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <span className="note-tweet-nested-author">
+              <Avatar
+                src={data.quote.authorAvatar ?? undefined}
+                pubkey={data.quote.authorHandle || data.quote.id}
+              />
+              <span className="note-tweet-nested-name">
+                {data.quote.authorName}
+              </span>
+              {data.quote.authorHandle ? (
+                <span className="note-tweet-handle">
+                  @{data.quote.authorHandle}
+                </span>
+              ) : null}
             </span>
-            {data.quote.authorHandle ? (
-              <span className="note-tweet-handle">
-                @{data.quote.authorHandle}
+            {data.quote.text ? (
+              <span className="note-tweet-nested-text">
+                {withEllipsis(data.quote.text, data.quote.truncated)}
               </span>
             ) : null}
-          </span>
-          {data.quote.text ? (
-            <span className="note-tweet-nested-text">{data.quote.text}</span>
-          ) : null}
-          {data.quote.article ? (
-            <span className="note-tweet-nested-article">
-              {data.quote.article.title}
-            </span>
-          ) : null}
-          {data.quote.media.length > 0 ? (
-            <TweetMediaContent media={data.quote.media} compact />
-          ) : null}
-        </a>
+            {data.quote.truncated ? (
+              <span className="note-tweet-truncated-note">
+                Read full post on X
+              </span>
+            ) : null}
+            {data.quote.article ? (
+              <span className="note-tweet-nested-article">
+                {data.quote.article.title}
+              </span>
+            ) : null}
+            {data.quote.media.length > 0 ? (
+              <TweetMediaContent media={data.quote.media} compact />
+            ) : null}
+          </a>
+        )
       ) : null}
     </article>
   );
