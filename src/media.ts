@@ -354,6 +354,95 @@ export function wavlakeEmbedUrl(raw: string): string | null {
   }
 }
 
+const TWEET_HOSTS = new Set([
+  "x.com",
+  "twitter.com",
+  "fxtwitter.com",
+  "vxtwitter.com",
+  "fixupx.com",
+  "fixvx.com",
+]);
+
+const TWEET_HANDLE_RE = /^[A-Za-z0-9_]{1,30}$/;
+const TWEET_ID_RE = /^\d{1,25}$/;
+
+export type TweetRef = {
+  id: string;
+  handle: string | null;
+  url: string;
+};
+
+/**
+ * Parse an X/Twitter status URL into a canonical TweetRef.
+ * Accepts x.com, twitter.com, fxtwitter/vxtwitter/fixupx/fixvx links with optional
+ * trailing `/photo/<n>` or `/video/<n>` segments.
+ */
+export function parseTweetUrl(raw: string): TweetRef | null {
+  const url = normalizeHttpUrl(raw);
+
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+
+    const host = parsed.hostname
+      .toLowerCase()
+      .replace(/^(?:www|mobile)\./, "");
+    if (!TWEET_HOSTS.has(host)) return null;
+
+    const segments = parsed.pathname.split("/").filter(Boolean);
+    let handle: string | null = null;
+    let id: string | null = null;
+    let tailIndex = 0;
+
+    if (
+      segments.length >= 4 &&
+      segments[0].toLowerCase() === "i" &&
+      segments[1].toLowerCase() === "web" &&
+      (segments[2].toLowerCase() === "status" ||
+        segments[2].toLowerCase() === "statuses") &&
+      TWEET_ID_RE.test(segments[3])
+    ) {
+      handle = null;
+      id = segments[3];
+      tailIndex = 4;
+    } else if (
+      segments.length >= 3 &&
+      TWEET_HANDLE_RE.test(segments[0]) &&
+      (segments[1].toLowerCase() === "status" ||
+        segments[1].toLowerCase() === "statuses") &&
+      TWEET_ID_RE.test(segments[2])
+    ) {
+      handle = segments[0].toLowerCase() === "i" ? null : segments[0];
+      id = segments[2];
+      tailIndex = 3;
+    } else {
+      return null;
+    }
+
+    const tail = segments.slice(tailIndex);
+    if (tail.length > 0) {
+      const isMediaTail =
+        tail.length === 2 &&
+        (tail[0].toLowerCase() === "photo" ||
+          tail[0].toLowerCase() === "video") &&
+        /^\d+$/.test(tail[1]);
+      if (!isMediaTail) return null;
+    }
+
+    return {
+      id,
+      handle,
+      url: handle
+        ? `https://x.com/${handle}/status/${id}`
+        : `https://x.com/i/status/${id}`,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function classifyUrl(url: string, tags: string[][] = []): MediaKind | null {
   const normalized = normalizeHttpUrl(url);
   const imeta = parseImeta(tags);

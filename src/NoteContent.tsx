@@ -6,6 +6,7 @@ import {
   newlineRegex,
   normalizeHttpUrl,
   nostrBuildEmbedUrl,
+  parseTweetUrl,
   wavlakeEmbedUrl,
   youtubeEmbedUrl,
 } from "./media";
@@ -19,6 +20,7 @@ import {
 } from "./mentions";
 import { isSafeHttpUrl, type Kind0Profile } from "./identity";
 import { LinkPreview } from "./LinkPreview";
+import { TweetEmbed } from "./TweetEmbed";
 import { coalesceMedia, type NoteContentToken } from "./noteMedia";
 import {
   KIND_HIGHLIGHT,
@@ -278,6 +280,15 @@ function classifyPart(
             referrerPolicy="strict-origin-when-cross-origin"
           />
         ),
+      };
+    }
+
+    const tweet = parseTweetUrl(part);
+    if (tweet) {
+      return {
+        type: "node",
+        block: true,
+        node: <TweetEmbed key={index} tweet={tweet} label={part} />,
       };
     }
   }

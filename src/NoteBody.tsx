@@ -10,6 +10,12 @@ const LINK_PREVIEW_WIDE_THUMB_MAX_PX = 320;
 const LINK_PREVIEW_WIDE_BODY_PX = 120;
 /** Side-card floor while a preview has no pending wide image. */
 const LINK_PREVIEW_SIDE_MIN_PX = 100;
+/** Must match `.note-tweet-media[data-count="1"]` max-height (16rem @ 16px). */
+const TWEET_SINGLE_MEDIA_MAX_PX = 256;
+/** Must match `.note-tweet-media-compact[data-count="1"]` max-height (11rem @ 16px). */
+const TWEET_COMPACT_MEDIA_MAX_PX = 176;
+/** Must match `.note-tweet-article-cover` max-height (12rem @ 16px). */
+const TWEET_ARTICLE_COVER_MAX_PX = 192;
 
 /**
  * Landscape OG thumbs flip to stacked wide layout only after onLoad
@@ -70,6 +76,42 @@ function unloadedMediaExtraHeight(root: HTMLElement): number {
     extra += Math.max(0, (width * 16) / 9 - img.clientHeight);
   }
 
+  // Ready tweet cards: reserve space for lazy single photos and article covers
+  // so late image loads do not snap a near-limit note closed.
+  for (const img of root.querySelectorAll<HTMLImageElement>(
+    ".note-tweet-media[data-count='1'] img"
+  )) {
+    if (img.complete) continue;
+    const width =
+      img.clientWidth ||
+      img.closest<HTMLElement>(".note-tweet")?.clientWidth ||
+      rootWidth;
+    if (width <= 0) continue;
+    const attrW = Number(img.getAttribute("width"));
+    const attrH = Number(img.getAttribute("height"));
+    const rawHeight =
+      attrW > 0 && attrH > 0 ? width * (attrH / attrW) : width / 1.5;
+    const cap = img.closest(".note-tweet-media-compact")
+      ? TWEET_COMPACT_MEDIA_MAX_PX
+      : TWEET_SINGLE_MEDIA_MAX_PX;
+    extra += Math.max(0, Math.min(rawHeight, cap) - img.clientHeight);
+  }
+
+  for (const img of root.querySelectorAll<HTMLImageElement>(
+    "img.note-tweet-article-cover"
+  )) {
+    if (img.complete) continue;
+    const width =
+      img.clientWidth ||
+      img.closest<HTMLElement>(".note-tweet-article")?.clientWidth ||
+      rootWidth;
+    if (width <= 0) continue;
+    extra += Math.max(
+      0,
+      Math.min(width / 1.91, TWEET_ARTICLE_COVER_MAX_PX) - img.clientHeight
+    );
+  }
+
   for (const video of root.querySelectorAll<HTMLVideoElement>(
     "video.note-video"
   )) {
@@ -85,7 +127,8 @@ function unloadedMediaExtraHeight(root: HTMLElement): number {
     ".note-link-preview, .note-quote-loading"
   )) {
     if (card.classList.contains("note-quote-loading")) {
-      extra += Math.max(0, 88 - card.clientHeight);
+      const floor = card.classList.contains("note-tweet-loading") ? 148 : 88;
+      extra += Math.max(0, floor - card.clientHeight);
       continue;
     }
 

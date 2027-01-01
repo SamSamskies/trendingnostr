@@ -745,6 +745,10 @@ a.note-author-name:hover {
 .note-body a.note-quote-author-name,
 .note-body a.note-longform-preview,
 .note-body a.note-highlight-source-link,
+.note-body a.note-tweet-source,
+.note-body a.note-tweet-nested,
+.note-body a.note-tweet-article,
+.note-body a.note-tweet-media-link,
 .note-body .note-quote {
   color: inherit;
 }
@@ -917,6 +921,328 @@ a.note-quote-author-name:hover {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
+}
+
+.note-tweet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
+}
+
+.note-tweet-header .note-quote-author {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.note-tweet-author-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.note-tweet-handle {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.25;
+}
+
+.note-tweet-source {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.4rem;
+  border-radius: 6px;
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+a.note-tweet-source:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.note-tweet-x-icon {
+  display: block;
+}
+
+.note-tweet-text {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+  overflow: hidden;
+}
+
+.note-tweet-media-link {
+  display: block;
+  margin-top: 0.55rem;
+  text-decoration: none;
+}
+
+.note-tweet-media {
+  display: grid;
+  gap: 0.35rem;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.note-tweet-media[data-count="2"],
+.note-tweet-media[data-count="3"],
+.note-tweet-media[data-count="4"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.note-tweet-media-item {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+
+.note-tweet-media[data-count="1"] .note-tweet-media-item img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 16rem;
+  object-fit: cover;
+}
+
+.note-tweet-media[data-count="2"] .note-tweet-media-item,
+.note-tweet-media[data-count="3"] .note-tweet-media-item,
+.note-tweet-media[data-count="4"] .note-tweet-media-item {
+  aspect-ratio: 16 / 10;
+}
+
+.note-tweet-media[data-count="2"] .note-tweet-media-item img,
+.note-tweet-media[data-count="3"] .note-tweet-media-item img,
+.note-tweet-media[data-count="4"] .note-tweet-media-item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.note-tweet-media-compact {
+  margin-top: 0.45rem;
+}
+
+.note-tweet-media-compact[data-count="1"] .note-tweet-media-item img {
+  max-height: 11rem;
+}
+
+.note-tweet-media-badge {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 999px;
+  background: rgba(28, 31, 24, 0.72);
+  color: #fff;
+  pointer-events: none;
+}
+
+.note-tweet-media-badge svg {
+  margin-left: 0.1rem;
+}
+
+.note-tweet-gif-badge {
+  position: absolute;
+  left: 0.45rem;
+  bottom: 0.45rem;
+  padding: 0.12rem 0.4rem;
+  border-radius: 4px;
+  background: rgba(28, 31, 24, 0.78);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+}
+
+.note-tweet-article {
+  display: block;
+  margin-top: 0.55rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  text-decoration: none;
+  transition: border-color 0.15s ease;
+}
+
+a.note-tweet-article:hover {
+  border-color: rgba(28, 31, 24, 0.22);
+}
+
+.note-tweet-article-inner {
+  display: block;
+}
+
+.note-tweet-article-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.91 / 1;
+  max-height: 12rem;
+  object-fit: cover;
+  border-bottom: 1px solid var(--line);
+}
+
+.note-tweet-article-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  padding: 0.6rem 0.75rem;
+}
+
+.note-tweet-article-title {
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.note-tweet-article-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.38;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.note-tweet-nested {
+  display: block;
+  margin-top: 0.55rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  text-decoration: none;
+  transition: border-color 0.15s ease;
+}
+
+a.note-tweet-nested:hover {
+  border-color: rgba(28, 31, 24, 0.22);
+}
+
+.note-tweet-nested-author {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  margin-bottom: 0.35rem;
+}
+
+.note-tweet-nested-author .avatar,
+.note-tweet-nested-author .avatar-empty {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.note-tweet-nested-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.note-tweet-nested-text {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 0.86rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.note-tweet-read-more {
+  display: inline-block;
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.note-tweet-read-more:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+
+.note-tweet-truncated-note {
+  display: inline-block;
+  margin-top: 0.25rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.note-tweet-nested-link {
+  display: inline-block;
+  margin-top: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.note-tweet-nested-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+
+.note-quote .note-tweet {
+  background: var(--panel);
+}
+
+.note-tweet-compact .note-tweet-text {
+  -webkit-line-clamp: 5;
+}
+
+.note-tweet-nested-article {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+@media (max-width: 520px) {
+  .note-tweet-author-line {
+    flex-wrap: wrap;
+    column-gap: 0.3rem;
+    row-gap: 0;
+  }
 }
 
 .note-highlight-quote {

@@ -8,6 +8,7 @@ import {
   newlineRegex,
   normalizeHttpUrl,
   nostrBuildEmbedUrl,
+  parseTweetUrl,
   wavlakeEmbedUrl,
   youtubeEmbedUrl,
 } from "./media";
@@ -27,6 +28,7 @@ import {
   parseLightningInvoice,
 } from "./lightningInvoice";
 import { LightningInvoiceCard } from "./LightningInvoiceCard";
+import { TweetEmbed } from "./TweetEmbed";
 import { nostrichHashtagHref, type OpenInKind } from "./nostr-clients";
 import {
   fetchEventById,
@@ -97,7 +99,7 @@ function FallbackLink({
   );
 }
 
-/** Quote card body: media + embeds like notes; no nested quotes or link unfurls. */
+/** Quote card body: media, embeds, and compact tweet cards; no nested Nostr quotes or link unfurls. */
 function QuoteBody({
   content,
   tags,
@@ -268,6 +270,16 @@ function QuoteBody({
               referrerPolicy="strict-origin-when-cross-origin"
             />
           ),
+        });
+        continue;
+      }
+
+      const tweet = parseTweetUrl(part);
+      if (tweet) {
+        tokens.push({
+          type: "node",
+          block: true,
+          node: <TweetEmbed key={index} tweet={tweet} label={part} compact />,
         });
         continue;
       }
