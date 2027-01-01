@@ -141,6 +141,7 @@ function QuoteBody({
     if (invoice) {
       tokens.push({
         type: "node",
+        block: true,
         node: <LightningInvoiceCard key={index} invoice={invoice} />,
       });
       continue;
@@ -212,6 +213,7 @@ function QuoteBody({
       if (youtubeEmbed) {
         tokens.push({
           type: "node",
+          block: true,
           node: (
             <iframe
               key={index}
@@ -231,6 +233,7 @@ function QuoteBody({
       if (wavlakeEmbed) {
         tokens.push({
           type: "node",
+          block: true,
           node: (
             <iframe
               key={index}
@@ -248,6 +251,7 @@ function QuoteBody({
       if (nostrBuild) {
         tokens.push({
           type: "node",
+          block: true,
           node: (
             <iframe
               key={index}

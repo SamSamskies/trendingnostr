@@ -138,6 +138,7 @@ function classifyPart(
   if (invoice) {
     return {
       type: "node",
+      block: true,
       node: <LightningInvoiceCard key={index} invoice={invoice} />,
     };
   }
@@ -161,6 +162,7 @@ function classifyPart(
     if (entity.type === "note" && isQuoteableNoteKind(entity.kind)) {
       return {
         type: "node",
+        block: true,
         node: (
           <QuotedNote
             key={index}
@@ -176,6 +178,7 @@ function classifyPart(
     if (entity.type === "note" && entity.kind === KIND_HIGHLIGHT) {
       return {
         type: "node",
+        block: true,
         node: (
           <QuotedHighlight
             key={index}
@@ -194,6 +197,7 @@ function classifyPart(
     ) {
       return {
         type: "node",
+        block: true,
         node: (
           <QuotedAddress
             key={index}
@@ -221,6 +225,7 @@ function classifyPart(
     if (youtubeEmbed) {
       return {
         type: "node",
+        block: true,
         node: (
           <iframe
             key={index}
@@ -239,6 +244,7 @@ function classifyPart(
     if (wavlakeEmbed) {
       return {
         type: "node",
+        block: true,
         node: (
           <iframe
             key={index}
@@ -255,6 +261,7 @@ function classifyPart(
     if (nostrBuild) {
       return {
         type: "node",
+        block: true,
         node: (
           <iframe
             key={index}
@@ -335,6 +342,7 @@ function classifyPart(
   if (part.match(hyperlinkRegex)) {
     return {
       type: "node",
+      block: true,
       node: <LinkPreview key={index} url={url} label={part} />,
     };
   }

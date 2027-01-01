@@ -1170,7 +1170,7 @@ a.note-longform-preview:hover {
   display: block;
   width: 100%;
   max-width: 100%;
-  margin: 0.7rem 0 0.2rem;
+  margin: 0.7rem 0;
   border-radius: 10px;
 }
 
@@ -1186,7 +1186,36 @@ a.note-longform-preview:hover {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.4rem;
-  margin: 0.7rem 0 0.2rem;
+  margin: 0.7rem 0;
+}
+
+/*
+ * Hide newline/whitespace runs directly adjacent to rendered block cards so
+ * card margins control spacing uniformly. Runs next to fallback inline links
+ * (when a preview or quote fails to load) remain visible.
+ */
+.note-break-before:has(
+  + :is(
+    .note-link-preview,
+    .note-media-grid,
+    .note-image,
+    .note-video,
+    .note-embed,
+    .note-quote,
+    .invoice-card
+  )
+),
+:is(
+  .note-link-preview,
+  .note-media-grid,
+  .note-media-lightbox,
+  .note-image,
+  .note-video,
+  .note-embed,
+  .note-quote,
+  .invoice-card
+) + .note-break-after {
+  display: none;
 }
 
 .note-media-grid[data-count="2"] {
@@ -1436,7 +1465,7 @@ a.note-longform-preview:hover {
   align-items: stretch;
   width: 100%;
   max-width: 100%;
-  margin: 0.7rem 0 0.2rem;
+  margin: 0.7rem 0;
   overflow: hidden;
   text-decoration: none;
   color: inherit;
