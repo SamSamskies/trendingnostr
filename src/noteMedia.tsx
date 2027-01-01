@@ -1,21 +1,8 @@
 import type { ReactNode } from "react";
 import { MediaGrid, type NoteMediaItem } from "./MediaGrid";
+import { groupNoteTokens, type NoteToken } from "./noteTokens";
 
-export type NoteContentToken =
-  | { type: "media"; item: NoteMediaItem; key: number }
-  /** Newlines or whitespace-only text — keep unless between consecutive media. */
-  | { type: "ws"; node: ReactNode }
-  | { type: "node"; node: ReactNode };
-
-function peekNonWs(
-  tokens: NoteContentToken[],
-  from: number
-): NoteContentToken | undefined {
-  for (let i = from; i < tokens.length; i++) {
-    if (tokens[i].type !== "ws") return tokens[i];
-  }
-  return undefined;
-}
+export type NoteContentToken = NoteToken<ReactNode, NoteMediaItem>;
 
 export function renderStandaloneMedia(
   item: NoteMediaItem,
@@ -43,49 +30,47 @@ export function renderStandaloneMedia(
 /**
  * Consecutive image/video URLs separated only by whitespace or newlines become
  * one media grid. Embeds, link previews, and text keep media groups apart.
+ * Whitespace/newline runs directly adjacent to block-capable tokens are wrapped
+ * with directional classes so CSS hides them only when the neighbor renders as
+ * a block card (preserving breaks next to inline fallback links).
  */
 export function coalesceMedia(tokens: NoteContentToken[]): ReactNode[] {
   const nodes: ReactNode[] = [];
-  let index = 0;
 
-  while (index < tokens.length) {
-    const token = tokens[index];
-
-    if (token.type === "media") {
-      const items: NoteMediaItem[] = [];
-      const keys: number[] = [];
-
-      while (index < tokens.length) {
-        const current = tokens[index];
-        if (current.type === "media") {
-          items.push(current.item);
-          keys.push(current.key);
-          index++;
-          continue;
-        }
-        if (
-          current.type === "ws" &&
-          peekNonWs(tokens, index + 1)?.type === "media"
-        ) {
-          // Drop interstitial whitespace/newlines between media.
-          index++;
-          continue;
-        }
-        break;
-      }
-
+  for (const group of groupNoteTokens(tokens)) {
+    if (group.type === "media") {
       // Grids open the lightbox; use them for multi-media and for a lone image.
       // A lone video stays standalone so native controls remain inline.
-      if (items.length >= 2 || items[0]?.kind === "image") {
-        nodes.push(<MediaGrid key={`media-grid-${keys[0]}`} items={items} />);
+      if (group.items.length >= 2 || group.items[0]?.kind === "image") {
+        nodes.push(
+          <MediaGrid key={`media-grid-${group.keys[0]}`} items={group.items} />
+        );
       } else {
-        nodes.push(renderStandaloneMedia(items[0], keys[0]));
+        nodes.push(renderStandaloneMedia(group.items[0], group.keys[0]));
       }
       continue;
     }
 
-    nodes.push(token.node);
-    index++;
+    if (group.type === "break") {
+      if (!group.beforeBlock && !group.afterBlock) {
+        nodes.push(...group.nodes);
+        continue;
+      }
+      const className = [
+        group.beforeBlock && "note-break-before",
+        group.afterBlock && "note-break-after",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      nodes.push(
+        <span key={`note-break-${group.key}`} className={className}>
+          {group.nodes}
+        </span>
+      );
+      continue;
+    }
+
+    nodes.push(group.node);
   }
 
   return nodes;
