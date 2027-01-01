@@ -55,12 +55,12 @@ export function createTweetHandler({ fetchTweetImpl = fetchTweet } = {}) {
     });
 
     if (result.status === "ok" && result.tweet) {
-      const isTruncated = Boolean(
-        result.tweet.truncated || result.tweet.quote?.truncated
-      );
+      const shortCache =
+        result.provider === "syndication" ||
+        Boolean(result.tweet.truncated || result.tweet.quote?.truncated);
       res.setHeader(
         "Cache-Control",
-        isTruncated
+        shortCache
           ? "public, max-age=60, s-maxage=120"
           : "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400"
       );

@@ -357,6 +357,90 @@ test("fetchTweet handles fxtwitter hit, fallback, not_found, and error", async (
   assert.equal(fallback.provider, "syndication");
   assert.equal(fallback.tweet.text, "Hello from syndication");
 
+  // FxTwitter 500 -> Syndication fallback hit with nested quoted_tweet omitting note_tweet
+  const quoteCheckCalls = [];
+  const quotedTruncated = await fetchTweet("12345", {
+    fetchImpl: async (url) => {
+      quoteCheckCalls.push(url);
+      if (url.includes("fxtwitter")) return jsonResponse({}, 500);
+      if (url.includes("id=998")) {
+        return jsonResponse({
+          __typename: "Tweet",
+          id_str: "998",
+          text: "Long quoted post truncated",
+          note_tweet: { id: "Tm90ZVR3ZWV0UmVzdWx0czo5OTg=" },
+          user: { name: "Bob", screen_name: "bob" },
+        });
+      }
+      return jsonResponse({
+        __typename: "Tweet",
+        id_str: "12345",
+        text: "Commenting on a long quote",
+        user: { name: "Test", screen_name: "test" },
+        quoted_tweet: {
+          id_str: "998",
+          text: "Long quoted post truncated",
+          user: { name: "Bob", screen_name: "bob" },
+        },
+      });
+    },
+  });
+  assert.equal(quotedTruncated.status, "ok");
+  assert.equal(quotedTruncated.provider, "syndication");
+  assert.equal(quotedTruncated.tweet.quote.truncated, true);
+  assert.ok(quoteCheckCalls.some((url) => url.includes("tweet-result?id=998")));
+
+  // Short/complete quoted tweet remains truncated: false when follow-up has no note_tweet
+  const quotedComplete = await fetchTweet("12345", {
+    fetchImpl: async (url) => {
+      if (url.includes("fxtwitter")) return jsonResponse({}, 500);
+      if (url.includes("id=997")) {
+        return jsonResponse({
+          __typename: "Tweet",
+          id_str: "997",
+          text: "Short complete quote",
+          user: { name: "Bob", screen_name: "bob" },
+        });
+      }
+      return jsonResponse({
+        __typename: "Tweet",
+        id_str: "12345",
+        text: "Commenting on a short quote",
+        user: { name: "Test", screen_name: "test" },
+        quoted_tweet: {
+          id_str: "997",
+          text: "Short complete quote",
+          user: { name: "Bob", screen_name: "bob" },
+        },
+      });
+    },
+  });
+  assert.equal(quotedComplete.status, "ok");
+  assert.equal(quotedComplete.tweet.quote.truncated, false);
+
+  // Failing follow-up quote lookup does not fail parent tweet
+  const quotedLookupFails = await fetchTweet("12345", {
+    fetchImpl: async (url) => {
+      if (url.includes("fxtwitter")) return jsonResponse({}, 500);
+      if (url.includes("id=996")) return jsonResponse({}, 500);
+      return jsonResponse({
+        __typename: "Tweet",
+        id_str: "12345",
+        text: "Parent still succeeds",
+        user: { name: "Test", screen_name: "test" },
+        quoted_tweet: {
+          id_str: "996",
+          text: "Quote text",
+          user: { name: "Bob", screen_name: "bob" },
+        },
+      });
+    },
+  });
+  assert.equal(quotedLookupFails.status, "ok");
+  assert.equal(quotedLookupFails.provider, "syndication");
+  assert.equal(quotedLookupFails.tweet.text, "Parent still succeeds");
+  assert.equal(quotedLookupFails.tweet.quote.truncated, false);
+
   // Both 404 / tombstone -> not_found
   const notFound = await fetchTweet("12345", {
     fetchImpl: async (url) => {
@@ -459,6 +543,36 @@ test("createTweetHandler uses shorter CDN cache for truncated syndication tweets
   assert.equal(truncatedRes.result.statusCode, 200);
   assert.equal(
     truncatedRes.result.headers.get("cache-control"),
+    "public, max-age=60, s-maxage=120"
+  );
+
+  const syndicationUntruncatedHandler = createTweetHandler({
+    fetchTweetImpl: async () => ({
+      status: "ok",
+      provider: "syndication",
+      tweet: {
+        id: "12345",
+        url: "https://x.com/test/status/12345",
+        authorName: "Test",
+        authorHandle: "test",
+        authorAvatar: null,
+        text: "Fallback post without note_tweet",
+        createdAt: null,
+        media: [],
+        article: null,
+        truncated: false,
+        quote: null,
+      },
+    }),
+  });
+  const syndicationRes = createMockRes();
+  await syndicationUntruncatedHandler(
+    { method: "GET", headers: {}, query: { id: "12345" } },
+    syndicationRes
+  );
+  assert.equal(syndicationRes.result.statusCode, 200);
+  assert.equal(
+    syndicationRes.result.headers.get("cache-control"),
     "public, max-age=60, s-maxage=120"
   );
 });
