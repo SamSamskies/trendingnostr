@@ -85,7 +85,8 @@ function unloadedMediaExtraHeight(root: HTMLElement): number {
     ".note-link-preview, .note-quote-loading"
   )) {
     if (card.classList.contains("note-quote-loading")) {
-      extra += Math.max(0, 88 - card.clientHeight);
+      const floor = card.classList.contains("note-tweet-loading") ? 148 : 88;
+      extra += Math.max(0, floor - card.clientHeight);
       continue;
     }
 
