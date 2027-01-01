@@ -34,8 +34,7 @@ export type InferenceGate = "ipa" | "hosted" | "consent" | "unavailable";
 
 export { hasHostedConsent, setHostedConsent };
 
-export const INFERENCE_BRIDGE_HREF =
-  "https://chromewebstore.google.com/detail/inference-bridge/ekjldffogogadhfhgkibgkfdhhikfamd";
+export const INFERENCE_BRIDGE_HREF = "https://inferencebridge.app/";
 
 const WEB_SEARCH_TOOL = { type: "web_search" } as const;
 const DETECT_FAST_MS = 8000;
